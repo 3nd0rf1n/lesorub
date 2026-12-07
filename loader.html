@@ -85,19 +85,21 @@
       const provider = new firebase.auth.GoogleAuthProvider();
       firebase.auth().signInWithPopup(provider).catch(err => {
         console.error("Ошибка входа:", err);
+        showNotification('Ошибка входа: ' + err.message);
       });
     });
 
     logoutBtn.addEventListener('click', () => {
       firebase.auth().signOut().catch(err => {
         console.error("Ошибка выхода:", err);
+        showNotification('Ошибка выхода: ' + err.message);
       });
     });
 
     startGameBtn.addEventListener('click', () => {
       const user = firebase.auth().currentUser;
       if (user) {
-        window.location.href = 'loader.html'; 
+        window.location.href = 'menu.html';
       } else {
         showNotification('Пользователь не вошел в аккаунт!');
       }

@@ -80,9 +80,6 @@ function initImageControls() {
   document.getElementById('removeBannerBtn').addEventListener('click', () => handleImageRemove('profileBanner', updateProfileUI));
 }
 
-// Обновление профиля каждую секунду (включая аватар и баннер)
-setInterval(updateProfileUI, 1000);
-
 // Первый вызов при загрузке страницы
 window.addEventListener('DOMContentLoaded', () => {
   updateProfileUI();
@@ -124,6 +121,13 @@ saveNicknameBtn.addEventListener('click', function() {
   }
 });
 
+window.addEventListener('storage', event => {
+  if (['wood', 'workers', 'playedTime', 'nickname'].includes(event.key)) {
+    updateProfileUI();
+    const storedNickname = localStorage.getItem('nickname');
+    profileNickname.textContent = storedNickname || 'Не установлен';
+  }
+});
 
 document.addEventListener("DOMContentLoaded", () => {
   const loadingScreen = document.getElementById("loading-screen");

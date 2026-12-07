@@ -1,9 +1,63 @@
 // Загрузка данных профиля (дерево, ник)
 function loadProfile() {
-    const wood = parseInt(localStorage.getItem('wood')) || 0;
+    const savedWood = Number(localStorage.getItem('wood'));
+    const wood = Number.isFinite(savedWood) && savedWood >= 0 ? savedWood : 0;
     const nickname = localStorage.getItem('nickname') || 'Не установлен';
     return { wood, nickname };
 }
+
+const firebaseConfig = {
+    apiKey: "AIzaSyAOqsclFbwauR4XyadH1TNJys149Mx7tHI",
+    authDomain: "lesorub-e022b.firebaseapp.com",
+    databaseURL: "https://lesorub-e022b-default-rtdb.firebaseio.com",
+    projectId: "lesorub-e022b",
+    storageBucket: "lesorub-e022b.appspot.com",
+    messagingSenderId: "634001284128",
+    appId: "1:634001284128:web:3002d6d0bc1338ff1c7045"
+};
+
+let database = null;
+let currentUser = null;
+let profileReady = false;
+if (typeof firebase !== 'undefined') {
+    firebase.initializeApp(firebaseConfig);
+    database = firebase.database();
+    firebase.auth().onAuthStateChanged(user => {
+        currentUser = user;
+        profileReady = false;
+        if (!user) {
+            updateProfileUI();
+            return;
+        }
+
+        database.ref(`users/${user.uid}`).once('value')
+            .then(snapshot => {
+                if (!currentUser || currentUser.uid !== user.uid) return;
+                if (snapshot.exists()) {
+                    const data = snapshot.val();
+                    const cloudWood = Number(data.wood);
+                    if (Number.isFinite(cloudWood) && cloudWood >= 0) {
+                        localStorage.setItem('wood', String(cloudWood));
+                    }
+                    if (typeof data.nickname === 'string') {
+                        if (data.nickname) localStorage.setItem('nickname', data.nickname);
+                        else localStorage.removeItem('nickname');
+                    }
+                    localStorage.setItem('saveOwnerUid', user.uid);
+                }
+                profileReady = true;
+                updateProfileUI();
+            })
+            .catch(error => {
+                console.error('Не удалось загрузить облачный профиль магазина:', error);
+                showToast('Не удалось проверить баланс в облаке. Покупки временно недоступны.', 'error');
+            });
+    });
+} else {
+    console.error('Firebase SDK не загружен — покупки недоступны.');
+}
+
+let pendingNicknamePrice = null;
 
 // Обновляем UI с балансом дерева и ником
 function updateProfileUI() {
@@ -15,20 +69,24 @@ function updateProfileUI() {
 // Обработка покупки товара
 function handleItemPurchase(price, item) {
     const profile = loadProfile();
+    if (!currentUser || !profileReady || !database) {
+        showToast('Войдите в аккаунт и дождитесь загрузки профиля.', 'error');
+        return;
+    }
+
+    if (!Number.isSafeInteger(price) || price <= 0) {
+        showToast('Не удалось проверить цену товара.', 'error');
+        return;
+    }
 
     if (profile.wood >= price) {
         if (item === 'changeNickname') {
-            // Просто сохраняем цену во временную переменную
-            localStorage.setItem('pendingNicknameChangePrice', price);
+            pendingNicknamePrice = price;
             openChangeNicknameModal();
             return;
         }
 
-        // Если другой товар
-        const newWoodBalance = profile.wood - price;
-        localStorage.setItem('wood', newWoodBalance);
-        showToast('Покупка успешна!', 'success');
-        updateProfileUI();
+        showToast('Этот товар сейчас недоступен.', 'error');
     } else {
         showToast('Недостаточно дерева для покупки!', 'error');
     }
@@ -42,25 +100,79 @@ function openChangeNicknameModal() {
 }
 
 // Сохранить новый ник
-function saveNewNickname() {
-    const newNickname = document.getElementById('newNicknameInput').value.trim();
+async function saveNewNickname() {
+    const input = document.getElementById('newNicknameInput');
+    const newNickname = input.value.trim();
 
-    if (newNickname) {
-        localStorage.setItem('nickname', newNickname);
+    if (!newNickname || newNickname.length > 24) {
+        showToast('Введите ник длиной от 1 до 24 символов.', 'info');
+        input.focus();
+        return;
+    }
 
-        const price = parseInt(localStorage.getItem('pendingNicknameChangePrice'));
-        if (!isNaN(price)) {
-            const profile = loadProfile();
-            const newBalance = profile.wood - price;
-            localStorage.setItem('wood', newBalance);
-            localStorage.removeItem('pendingNicknameChangePrice');
-            updateProfileUI();
+    if (pendingNicknamePrice === null || !currentUser || !database) {
+        pendingNicknamePrice = null;
+        closeChangeNicknameModal();
+        showToast('Профиль не готов. Покупка не выполнена.', 'error');
+        return;
+    }
+
+    try {
+        const price = pendingNicknamePrice;
+        const purchaseUser = currentUser;
+        const userRef = database.ref(`users/${purchaseUser.uid}`);
+        const result = await userRef.transaction(data => {
+            const balance = Number(data && data.wood);
+            if (!data || !Number.isFinite(balance) || balance < price) return;
+            const previousUpdatedAt = Number(data.updatedAt);
+            const updatedAt = Math.max(Date.now(), Number.isFinite(previousUpdatedAt) ? previousUpdatedAt + 1 : 0);
+            return Object.assign({}, data, {
+                wood: balance - price,
+                nickname: newNickname,
+                lastVisit: updatedAt,
+                updatedAt
+            });
+        });
+
+        if (!currentUser || currentUser.uid !== purchaseUser.uid) {
+            pendingNicknamePrice = null;
+            closeChangeNicknameModal();
+            return;
         }
 
+        if (!result.committed) {
+            const cloudData = result.snapshot.val();
+            const cloudWood = Number(cloudData && cloudData.wood);
+            if (Number.isFinite(cloudWood) && cloudWood >= 0) {
+                localStorage.setItem('wood', String(cloudWood));
+                if (typeof cloudData.nickname === 'string') {
+                    if (cloudData.nickname) localStorage.setItem('nickname', cloudData.nickname);
+                    else localStorage.removeItem('nickname');
+                }
+            }
+            updateProfileUI();
+            if (!cloudData) {
+                showToast('Облачный профиль не найден. Запустите игру и повторите попытку.', 'error');
+            } else if (Number.isFinite(cloudWood) && cloudWood < price) {
+                showToast('Недостаточно дерева для покупки.', 'error');
+            } else {
+                showToast('Не удалось выполнить покупку. Повторите попытку.', 'error');
+            }
+            return;
+        }
+
+        const updatedProfile = result.snapshot.val();
+        localStorage.setItem('wood', String(updatedProfile.wood));
+        localStorage.setItem('nickname', newNickname);
+        localStorage.setItem('saveOwnerUid', purchaseUser.uid);
+        pendingNicknamePrice = null;
+        updateProfileUI();
         showToast('Ник успешно изменён!', 'success');
         closeChangeNicknameModal();
-    } else {
-        showToast('Введите новый ник!', 'info');
+        input.value = '';
+    } catch (error) {
+        console.error('Не удалось завершить покупку смены ника:', error);
+        showToast('Покупка не завершена. Баланс не изменён.', 'error');
     }
 }
 
@@ -68,7 +180,7 @@ function saveNewNickname() {
 function closeChangeNicknameModal() {
     const modal = document.getElementById('changeNicknameModal');
     modal.style.display = 'none';
-    localStorage.removeItem('pendingNicknameChangePrice'); // отмена покупки
+    pendingNicknamePrice = null;
 }
 
 
@@ -80,8 +192,6 @@ function initShop() {
         const priceEl = button.closest('[data-price]');
         const price = parseInt(priceEl?.dataset.price);
         const item = button.id === 'changeNicknameBtn' ? 'changeNickname' : '';
-
-        console.log('Цена из data-price:', priceEl?.dataset.price, 'Парсится как:', price);
 
         button.addEventListener('click', function() {
             handleItemPurchase(price, item);

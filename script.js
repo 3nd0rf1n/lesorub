@@ -1,4 +1,3 @@
-// Инициализация Firebase (замените config на свои данные из консоли Firebase)
 const firebaseConfig = {
   apiKey: "AIzaSyAOqsclFbwauR4XyadH1TNJys149Mx7tHI",
   authDomain: "lesorub-e022b.firebaseapp.com",
@@ -9,19 +8,22 @@ const firebaseConfig = {
   appId: "1:634001284128:web:3002d6d0bc1338ff1c7045"
 };
 
-// Инициализация Firebase App и Realtime Database
 firebase.initializeApp(firebaseConfig);
 const database = firebase.database();
 
-// Переменные из localStorage или по умолчанию
 let currentUserId = null;
+let authGeneration = 0;
+let gameReady = false;
+let lastCloudUpdatedAt = 0;
 let clickCount = 0;
 let clicksRequired = getRandomClicks();
-let wood = parseInt(localStorage.getItem('wood')) || 0;
-let workers = parseInt(localStorage.getItem('workers')) || 0;
-let prestigeBonus = parseInt(localStorage.getItem('prestigeBonus')) || 0;
-let unlockedAchievements = JSON.parse(localStorage.getItem('achievements')) || [];
-let lastVisit = parseInt(localStorage.getItem('lastVisit')) || Date.now();
+let wood = readNumber('wood', 0);
+let workers = readNumber('workers', 0);
+let prestigeBonus = readNumber('prestigeBonus', 0);
+let playedTime = readNumber('playedTime', 0);
+let unlockedAchievements = readAchievements();
+let lastVisit = readNumber('lastVisit', Date.now());
+let saveQueue = Promise.resolve();
 
 const prestigeDisplay = document.getElementById('prestigeDisplay');
 const woodEl = document.getElementById('wood');
@@ -30,9 +32,10 @@ const woodPerSecondEl = document.getElementById('woodPerSecond');
 const chopBtn = document.getElementById('chopBtn');
 const buyWorkerBtn = document.getElementById('buyWorker');
 const resetGameBtn = document.getElementById('resetGame');
-const fullResetBtn = document.getElementById('fullReset');
 const achievementsModal = document.getElementById('achievementsModal');
 const closeAchievements = document.getElementById('closeAchievements');
+const music = document.getElementById('bg-music');
+const musicButton = document.getElementById('toggle-music');
 
 const achievements = [
   { id: 'firstClick', name: 'Первый удар', condition: () => wood >= 1 },
@@ -58,92 +61,216 @@ const achievements = [
   { id: 'woodPerSecond500', name: '500 дерева в сек', condition: () => workers * (1 + prestigeBonus) >= 500 },
   { id: 'clickNothing', name: 'Ничего не произошло', condition: () => wood === 0 && workers === 0 && prestigeBonus === 0 },
   { id: 'overkill', name: 'Больше чем нужно', condition: () => wood >= 1000000 },
-  { id: 'lazy', name: 'Пусть другие работают', condition: () => workers >= 100 && wood === 0 },
+  { id: 'lazy', name: 'Пусть другие работают', condition: () => workers >= 100 && wood === 0 }
 ];
 
-function getRandomClicks() {
-  return Math.floor(Math.random() * 5) + 3; // от 3 до 7 кликов
+window.gameStats = {
+  workersHired: 0,
+  timePlayed: 0,
+  treesCut: 0,
+  coinsCollected: 0
+};
+
+function readNumber(key, fallback) {
+  const savedValue = localStorage.getItem(key);
+  if (savedValue === null || savedValue.trim() === '') return fallback;
+  const value = Number(savedValue);
+  return Number.isFinite(value) && value >= 0 ? value : fallback;
 }
 
-function getRandomWoodReward() {
-  return Math.floor(Math.random() * 11) + 5; // от 5 до 15 дерева
-}
-
-// Сохраняем прогресс в Realtime Database
-function saveProgress() {
-  if (!currentUserId) return; // если пользователь не авторизован, не сохраняем
-
-  const data = {
-    wood,
-    workers,
-    prestigeBonus,
-    unlockedAchievements,
-    lastVisit: Date.now(),
-  };
-
-  database.ref('users/' + currentUserId).set(data)
-    .then(() => {
-      console.log('Прогресс успешно сохранён в Firebase Realtime Database');
-    })
-    .catch((error) => {
-      console.error('Ошибка при сохранении прогресса: ', error);
-    });
-}
-
-
-// Загружаем прогресс из Realtime Database
-async function loadProgress(uid) {
+function readAchievements() {
   try {
-    const snapshot = await database.ref('users/' + uid).once('value');
-    if (snapshot.exists()) {
-      const data = snapshot.val();
-
-      wood = data.wood ?? 0;
-      workers = data.workers ?? 0;
-      prestigeBonus = data.prestigeBonus ?? 0;
-      unlockedAchievements = data.unlockedAchievements ?? [];
-      lastVisit = data.lastVisit ?? Date.now();
-
-      updateDisplay();
-      checkAchievements();
-
-      console.log('Прогресс загружен из Firebase Realtime Database');
-    } else {
-      console.log('Данных в Firebase для пользователя нет, начинаем с нуля');
-      wood = 0;
-      workers = 0;
-      prestigeBonus = 0;
-      unlockedAchievements = [];
-      lastVisit = Date.now();
-
-      updateDisplay();
-      checkAchievements();
-    }
+    const saved = JSON.parse(localStorage.getItem('achievements') || '[]');
+    return Array.isArray(saved) ? saved.filter(id => typeof id === 'string') : [];
   } catch (error) {
-    console.error('Ошибка при загрузке прогресса из Firebase: ', error);
+    console.error('Не удалось прочитать локальные достижения:', error);
+    return [];
   }
 }
 
+function getRandomClicks() {
+  return Math.floor(Math.random() * 5) + 3;
+}
+
+function getRandomWoodReward() {
+  return Math.floor(Math.random() * 11) + 5;
+}
+
+function getProgressData(updatedAt) {
+  return {
+    wood,
+    workers,
+    prestigeBonus,
+    playedTime,
+    unlockedAchievements,
+    nickname: localStorage.getItem('nickname') || '',
+    lastVisit,
+    updatedAt
+  };
+}
+
+function storeLocalProgress() {
+  localStorage.setItem('wood', String(wood));
+  localStorage.setItem('workers', String(workers));
+  localStorage.setItem('prestigeBonus', String(prestigeBonus));
+  localStorage.setItem('playedTime', String(playedTime));
+  localStorage.setItem('achievements', JSON.stringify(unlockedAchievements));
+  localStorage.setItem('lastVisit', String(lastVisit));
+  if (currentUserId) localStorage.setItem('saveOwnerUid', currentUserId);
+}
+
+function readProgressBackup(uid) {
+  const backup = localStorage.getItem(`legacySaveBackup:${uid}`);
+  if (!backup) return null;
+
+  try {
+    const data = JSON.parse(backup);
+    return data && typeof data === 'object' ? data : null;
+  } catch (error) {
+    console.error(`Не удалось прочитать резервную копию прогресса ${uid}:`, error);
+    return null;
+  }
+}
+
+function applyProgress(data) {
+  if (Number.isFinite(Number(data.wood)) && Number(data.wood) >= 0) wood = Number(data.wood);
+  if (Number.isFinite(Number(data.workers)) && Number(data.workers) >= 0) workers = Number(data.workers);
+  if (Number.isFinite(Number(data.prestigeBonus)) && Number(data.prestigeBonus) >= 0) {
+    prestigeBonus = Number(data.prestigeBonus);
+  }
+  if (Number.isFinite(Number(data.playedTime)) && Number(data.playedTime) >= 0) {
+    playedTime = Number(data.playedTime);
+  }
+  if (Array.isArray(data.unlockedAchievements)) {
+    unlockedAchievements = data.unlockedAchievements.filter(id => typeof id === 'string');
+  }
+  if (typeof data.nickname === 'string') {
+    if (data.nickname) localStorage.setItem('nickname', data.nickname);
+    else localStorage.removeItem('nickname');
+  }
+  if (Number.isFinite(Number(data.lastVisit)) && Number(data.lastVisit) >= 0) {
+    lastVisit = Number(data.lastVisit);
+  }
+  if (Number.isFinite(Number(data.updatedAt)) && Number(data.updatedAt) >= 0) {
+    lastCloudUpdatedAt = Number(data.updatedAt);
+  }
+  updateDisplay();
+}
+
+function saveProgress() {
+  if (!currentUserId || !gameReady) return Promise.resolve();
+
+  const updatedAt = Math.max(Date.now(), lastCloudUpdatedAt + 1);
+  lastVisit = updatedAt;
+  storeLocalProgress();
+  const data = getProgressData(updatedAt);
+  const userRef = database.ref(`users/${currentUserId}`);
+
+  saveQueue = saveQueue
+    .catch(error => {
+      console.error('Предыдущая запись прогресса завершилась ошибкой:', error);
+    })
+    .then(() => userRef.transaction(currentData => {
+      if (currentData && Number(currentData.updatedAt) > lastCloudUpdatedAt) return;
+      return Object.assign({}, currentData || {}, data);
+    }))
+    .then(result => {
+      if (result.committed) {
+        lastCloudUpdatedAt = data.updatedAt;
+      } else if (result.snapshot.exists()) {
+        applyProgress(result.snapshot.val());
+        storeLocalProgress();
+      }
+    })
+    .catch(error => {
+      console.error('Ошибка при сохранении прогресса в Firebase:', error);
+      showNotification('Не удалось сохранить прогресс в облаке. Локальная копия сохранена.', 'error');
+    });
+
+  return saveQueue;
+}
+
+async function loadProgress(uid, generation) {
+  let localProgress = getProgressData(lastVisit);
+  const previousOwner = localStorage.getItem('saveOwnerUid');
+
+  if (previousOwner && previousOwner !== uid) {
+    if (!localStorage.getItem(`legacySaveBackup:${previousOwner}`)) {
+      localStorage.setItem(`legacySaveBackup:${previousOwner}`, JSON.stringify(localProgress));
+    }
+    localProgress = readProgressBackup(uid) || {
+      wood: 0,
+      workers: 0,
+      prestigeBonus: 0,
+      playedTime: 0,
+      unlockedAchievements: [],
+      lastVisit: Date.now()
+    };
+    applyProgress(localProgress);
+  } else if (!previousOwner) {
+    localProgress = readProgressBackup(uid) || localProgress;
+    applyProgress(localProgress);
+  }
+
+  try {
+    const snapshot = await database.ref(`users/${uid}`).once('value');
+    if (generation !== authGeneration || currentUserId !== uid) return;
+    if (snapshot.exists()) {
+      const cloudProgress = snapshot.val();
+      if (previousOwner && previousOwner !== uid && typeof cloudProgress.nickname !== 'string') {
+        localStorage.removeItem('nickname');
+      }
+      applyProgress(cloudProgress);
+    } else {
+      const hasLocalProgress = wood > 0 || workers > 0 || prestigeBonus > 0 ||
+        playedTime > 0 || unlockedAchievements.length > 0;
+      if (hasLocalProgress && !localStorage.getItem(`legacySaveBackup:${uid}`)) {
+        localStorage.setItem(`legacySaveBackup:${uid}`, JSON.stringify(localProgress));
+      }
+    }
+
+    calculateOfflineWood();
+    gameReady = true;
+    storeLocalProgress();
+    updateDisplay();
+    checkAchievements();
+    await saveProgress();
+  } catch (error) {
+    if (generation !== authGeneration || currentUserId !== uid) return;
+    console.error('Ошибка при загрузке прогресса из Firebase:', error);
+    applyProgress(localProgress);
+    calculateOfflineWood();
+    gameReady = true;
+    storeLocalProgress();
+    updateDisplay();
+    checkAchievements();
+    showNotification('Облако недоступно. Игра продолжит работу с локальным сохранением.', 'error');
+  }
+}
 
 function updateDisplay() {
-  woodEl.textContent = wood;
-  workersEl.textContent = workers;
-  woodPerSecondEl.textContent = workers * (1 + prestigeBonus);
-    prestigeDisplay.textContent = `⭐ Престижі: ${prestigeBonus}`;
-  localStorage.setItem('wood', wood);
-  localStorage.setItem('workers', workers);
-  localStorage.setItem('prestigeBonus', prestigeBonus);
-  localStorage.setItem('lastVisit', Date.now());
+  woodEl.textContent = Math.floor(wood).toLocaleString();
+  workersEl.textContent = Math.floor(workers).toLocaleString();
+  woodPerSecondEl.textContent = (workers * (1 + prestigeBonus)).toLocaleString();
+  prestigeDisplay.textContent = `⭐ Престиж: ${prestigeBonus}`;
+  storeLocalProgress();
 }
 
 function checkAchievements() {
-  achievements.forEach(a => {
-    if (!unlockedAchievements.includes(a.id) && a.condition()) {
-      unlockedAchievements.push(a.id);
-      localStorage.setItem('achievements', JSON.stringify(unlockedAchievements));
-      vementPopup(`🏆 Достижение разблокировано: ${a.name}`);
+  let changed = false;
+
+  achievements.forEach(achievement => {
+    if (!unlockedAchievements.includes(achievement.id) && achievement.condition()) {
+      unlockedAchievements.push(achievement.id);
+      changed = true;
+      vementPopup(`🏆 Достижение разблокировано: ${achievement.name}`);
     }
   });
+
+  if (changed) {
+    storeLocalProgress();
+    if (gameReady) saveProgress();
+  }
 }
 
 function vementPopup(message) {
@@ -165,127 +292,82 @@ function showOfflineNotification(message) {
 
 function showAchievements() {
   const list = document.getElementById('achievementsList');
-  list.innerHTML = '';
-  achievements.forEach(a => {
-    const li = document.createElement('li');
-    li.textContent = `${a.name} ${unlockedAchievements.includes(a.id) ? '✅' : '❌'}`;
-    list.appendChild(li);
+  list.replaceChildren();
+  achievements.forEach(achievement => {
+    const item = document.createElement('li');
+    item.textContent = `${achievement.name} ${unlockedAchievements.includes(achievement.id) ? '✅' : '❌'}`;
+    list.appendChild(item);
   });
   achievementsModal.classList.remove('hidden');
-}
-
-buyWorkerBtn.addEventListener('click', () => {
-  if (wood >= 10) {
-    wood -= 10;
-    workers++;
-    window.gameStats.workersHired++; // ✅ обновляем статистику
-    updateDisplay();
-    checkAchievements();
-    checkTasksCompletion(); // ✅ проверка заданий
-  }
-});
-
-
-resetGameBtn.addEventListener('click', () => {
-  if (wood >= 10000) {
-    wood = 0;
-    workers = 0;
-    prestigeBonus += 1;
-    updateDisplay();
-    checkAchievements();
-    vementPopup(`🔁 Престиж! Новый бонус: +${prestigeBonus}`);
-  } else {
-    vementPopup("Для сброса прогресса нужно хотя бы 10000 дерева.");
-  }
-});
-
-closeAchievements?.addEventListener('click', () => {
-  achievementsModal.classList.add('hidden');
-});
-
-function showConfirmationPopup(message, onConfirm, onCancel) {
-  const overlay = document.createElement('div');
-  overlay.style.cssText = `
-    position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
-    background-color: rgba(0,0,0,0.5); display: flex;
-    align-items: center; justify-content: center; z-index: 1000;
-  `;
-
-  const box = document.createElement('div');
-  box.style.cssText = `
-    background: white; padding: 20px; border-radius: 12px;
-    text-align: center; max-width: 300px; box-shadow: 0 4px 10px rgba(0,0,0,0.2);
-  `;
-
-  const text = document.createElement('p');
-  text.textContent = message;
-
-  const confirmBtn = document.createElement('button');
-  confirmBtn.textContent = 'Сбросить';
-  confirmBtn.style.backgroundColor = '#e53935';
-
-  const cancelBtn = document.createElement('button');
-  cancelBtn.textContent = 'Отмена';
-  cancelBtn.style.backgroundColor = '#4caf50';
-
-  [confirmBtn, cancelBtn].forEach(btn => {
-    btn.style.cssText = `
-      margin: 10px; padding: 10px 20px; color: white;
-      border: none; border-radius: 8px; font-weight: bold; cursor: pointer;
-    `;
-  });
-
-  confirmBtn.onclick = () => {
-    document.body.removeChild(overlay);
-    onConfirm();
-  };
-
-  cancelBtn.onclick = () => {
-    document.body.removeChild(overlay);
-    if (onCancel) onCancel();
-  };
-
-  box.appendChild(text);
-  box.appendChild(confirmBtn);
-  box.appendChild(cancelBtn);
-  overlay.appendChild(box);
-  document.body.appendChild(overlay);
+  achievementsModal.classList.add('show');
 }
 
 function calculateOfflineWood() {
   const now = Date.now();
-  const elapsedTime = now - lastVisit;
-  const secondsElapsed = Math.floor(elapsedTime / 15000);
-  const woodPerSecond = workers * (1 + prestigeBonus);
-  const accumulatedWood = woodPerSecond * secondsElapsed;
+  const elapsedMilliseconds = Math.max(0, now - lastVisit);
+  const secondsElapsed = Math.floor(elapsedMilliseconds / 1000);
+  const accumulatedWood = workers * (1 + prestigeBonus) * secondsElapsed;
 
-  wood += accumulatedWood;
-  localStorage.setItem('wood', wood);
-  localStorage.setItem('lastVisit', now);
-
-  if (accumulatedWood > 0) {
-    showOfflineNotification(`Пока вас не было, вы накопили ${accumulatedWood} дерева!`);
+  if (Number.isFinite(accumulatedWood) && accumulatedWood > 0) {
+    wood += accumulatedWood;
+    showOfflineNotification(`Пока вас не было, вы накопили ${accumulatedWood.toLocaleString()} дерева!`);
   }
+
+  lastVisit = now;
+  storeLocalProgress();
 }
 
-calculateOfflineWood();
+function showNotification(message, type = 'info') {
+  const notification = document.getElementById('notification');
+  notification.textContent = message;
+  notification.className = '';
+  notification.classList.add(type, 'show');
 
-setInterval(() => {
-  wood += workers * (1 + prestigeBonus);
+  clearTimeout(notification.hideTimeout);
+  notification.hideTimeout = setTimeout(() => {
+    notification.classList.remove('show');
+  }, 3000);
+}
+
+buyWorkerBtn.addEventListener('click', () => {
+  if (!gameReady) return;
+  const workerPrice = 10;
+  if (wood < workerPrice) {
+    showNotification('Недостаточно дерева для найма рабочего.', 'error');
+    return;
+  }
+
+  wood -= workerPrice;
+  workers++;
+  window.gameStats.workersHired++;
   updateDisplay();
   checkAchievements();
-}, 7000);
+  saveProgress();
+});
 
-updateDisplay();
-checkAchievements();
+resetGameBtn.addEventListener('click', () => {
+  if (!gameReady) return;
+  if (wood < 10000) {
+    vementPopup('Для престижа нужно хотя бы 10000 дерева.');
+    return;
+  }
 
-// Сохраняем прогресс автоматически каждые 30 секунд
-setInterval(saveProgress, 30000);
+  wood = 0;
+  workers = 0;
+  prestigeBonus++;
+  updateDisplay();
+  checkAchievements();
+  vementPopup(`🔁 Престиж! Новый бонус: +${prestigeBonus}`);
+  saveProgress();
+});
 
-// Сохраняем прогресс при закрытии страницы
-window.addEventListener('beforeunload', saveProgress);
+closeAchievements.addEventListener('click', () => {
+  achievementsModal.classList.remove('show');
+  achievementsModal.classList.add('hidden');
+});
 
 chopBtn.addEventListener('click', () => {
+  if (!gameReady) return;
   clickCount++;
 
   if (clickCount >= clicksRequired) {
@@ -293,131 +375,72 @@ chopBtn.addEventListener('click', () => {
     wood += reward;
     clickCount = 0;
     clicksRequired = getRandomClicks();
-
-    vementPopup(`🌲 Вы срубили дерево и получили ${reward} дерева!`);
-
-    // учёт в статистике
     window.gameStats.treesCut++;
     window.gameStats.coinsCollected += reward;
-
+    vementPopup(`🌲 Вы срубили дерево и получили ${reward} дерева!`);
     updateDisplay();
     checkAchievements();
-    checkTasksCompletion(); // ✅ проверка заданий
+    saveProgress();
   } else {
     vementPopup(`🪓 Удар по дереву (${clickCount}/${clicksRequired})`);
   }
 });
 
+document.getElementById('settingsBtn').addEventListener('click', () => {
+  window.location.href = 'settings.html';
+});
+
+music.volume = readNumber('musicVolume', 50) / 100;
+if (localStorage.getItem('musicEnabled') === 'true') {
+  music.play().catch(error => {
+    console.error('Не удалось автоматически запустить музыку:', error);
+  });
+}
+musicButton.addEventListener('click', () => {
+  if (music.paused) {
+    music.play().then(() => {
+      localStorage.setItem('musicEnabled', 'true');
+      musicButton.textContent = '🔊';
+    }).catch(error => {
+      console.error('Не удалось запустить музыку:', error);
+      showNotification('Не удалось запустить музыку. Нажмите кнопку ещё раз.', 'error');
+    });
+  } else {
+    music.pause();
+    localStorage.setItem('musicEnabled', 'false');
+    musicButton.textContent = '🔇';
+  }
+});
 
 firebase.auth().onAuthStateChanged(user => {
+  authGeneration++;
+  gameReady = false;
   if (user) {
-    currentUserId = user.uid;  
-    console.log('Пользователь вошёл:', user.uid);
-    loadProgress(user.uid);
+    currentUserId = user.uid;
+    loadProgress(user.uid, authGeneration);
   } else {
+    currentUserId = null;
     window.location.href = 'login.html';
   }
 });
 
-// В начале
-window.gameStats = {
-  workersHired: 0,
-  timePlayed: 0,
-  treesCut: 0,
-  coinsCollected: 0,
-  questsCompleted: 0,
-};
-
-// Счётчик времени игры (1 секунда)
 setInterval(() => {
+  if (!gameReady) return;
+  const production = workers * (1 + prestigeBonus);
+  if (production > 0) {
+    wood += production;
+    updateDisplay();
+    checkAchievements();
+  }
+  playedTime += 1000;
   window.gameStats.timePlayed++;
+  localStorage.setItem('playedTime', String(playedTime));
 }, 1000);
 
-// В нужных местах игры:
-function hireWorker() {
-  // логика найма
-  window.gameStats.workersHired++;
-}
-
-function cutTree() {
-  // логика рубки дерева
-  window.gameStats.treesCut++;
-}
-
-function checkTasksCompletion() {
-  let updated = false;
-
-  for (const task of battlepass.tasks) {
-    if (!battlepass.tasksDone.includes(task.id)) {
-      const template = tasksTemplates.find(t => t.id === task.id);
-      if (template && template.checkComplete(window.gameStats)) {
-        addXP(10);
-        addTP(10);
-        battlepass.tasksDone.push(task.id);
-        updated = true;
-        console.log(`Задание выполнено: ${task.description}`);
-      }
-    }
-  }
-
-  if (updated) {
-    saveBattlepass();
-    renderTasks();
-  }
-}
-
-
-setInterval(() => {
-  checkTasksCompletion();
-}, 5000); // каждые 5 секунд
-
-function checkTasksCompletion() {
-  let updated = false;
-  for (const task of battlepass.tasks) {
-    if (!battlepass.tasksDone.includes(task.id)) {
-      const template = tasksTemplates.find(t => t.id === task.id);
-      if (template && template.checkComplete(window.gameStats)) {
-        // Добавляем в список выполненных
-        battlepass.tasksDone.push(task.id);
-        updated = true;
-        console.log(`Задание выполнено: ${task.description}`);
-      }
-    }
-  }
-  if (updated) {
-    saveBattlepass(); // Сохраняет в Firebase вместе с tasksDone
-  }
-}
-
-function showNotification(message, type = 'info') {
-  const notif = document.getElementById('notification');
-  notif.textContent = message;
-  notif.className = ''; // очистить классы
-  notif.classList.add(type, 'show');
-
-  clearTimeout(notif.hideTimeout);
-  notif.hideTimeout = setTimeout(() => {
-    notif.classList.remove('show');
-  }, 3000);
-}
-
- document.getElementById('settingsBtn').addEventListener('click', () => {
-    window.location.href = 'settings.html';
-  });
-
-  const savedGraphics = localStorage.getItem('graphicsQuality');
+setInterval(saveProgress, 30000);
+window.addEventListener('beforeunload', saveProgress);
+window.addEventListener('pagehide', saveProgress);
 
 document.body.classList.remove('graphics-low', 'graphics-medium', 'graphics-high');
-
-switch (savedGraphics) {
-  case 'low':
-    document.body.classList.add('graphics-low');
-    break;
-  case 'medium':
-    document.body.classList.add('graphics-medium');
-    break;
-  case 'high':
-  default:
-    document.body.classList.add('graphics-high');
-    break;
-}
+const savedGraphics = localStorage.getItem('graphicsQuality');
+document.body.classList.add(`graphics-${['low', 'medium', 'high'].includes(savedGraphics) ? savedGraphics : 'high'}`);
