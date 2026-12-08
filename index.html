@@ -1,296 +1,50 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="uk">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Загрузочный экран - Лесоруб</title>
-<style>
-  body, html {
-    margin: 0; padding: 0; height: 100%;
-    background: linear-gradient(180deg, #0a1e0a 0%, #001100 100%);
-    overflow: hidden;
-    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-    color: #d0f0a0;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    flex-direction: column;
-  }
-
-  .loader-wrapper {
-    position: relative;
-    width: 160px;
-    height: 160px;
-  }
-
-  .axe-icon {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%) rotate(0deg);
-    font-size: 60px;
-    color: #89c13b;
-    text-shadow: 0 0 10px #89c13b;
-    animation: swing 2s ease-in-out infinite, glow 3s ease-in-out infinite;
-  }
-
-  @keyframes swing {
-    0%, 100% { transform: translate(-50%, -50%) rotate(-10deg); }
-    50% { transform: translate(-50%, -50%) rotate(10deg); }
-  }
-
-  @keyframes glow {
-    0%, 100% { text-shadow: 0 0 10px #89c13b; }
-    50% { text-shadow: 0 0 25px #a3d55f; }
-  }
-
-  .progress-circle {
-    position: absolute;
-    top: 0; left: 0;
-    width: 160px;
-    height: 160px;
-    transform: rotate(-90deg);
-  }
-
-  svg circle {
-    fill: none;
-    stroke-width: 12;
-    stroke-linecap: round;
-  }
-
-  .progress-bg {
-    stroke: #112211;
-  }
-
-  .progress-bar {
-    stroke: #a3d55f;
-    stroke-dasharray: 376.991;
-    stroke-dashoffset: 376.991;
-    transition: stroke-dashoffset 0.4s ease;
-  }
-
-  .loading-text {
-    margin-top: 15px;
-    font-weight: 600;
-    letter-spacing: 1.5px;
-    text-shadow: 0 0 5px #a3d55f;
-  }
-
-  .leaf {
-    position: fixed;
-    top: -50px;
-    width: 20px;
-    height: 20px;
-    background: url('https://i.imgur.com/TK3tTGt.png') no-repeat center/contain;
-    opacity: 0.7;
-    animation-name: fall;
-    animation-timing-function: linear;
-    animation-iteration-count: infinite;
-  }
-
-  @keyframes fall {
-    0% { transform: translateY(0) rotate(0deg); opacity: 0.7; }
-    100% { transform: translateY(110vh) rotate(360deg); opacity: 0; }
-  }
-
-  .final-screen {
-  position: fixed;
-  top: 0; left: 0;
-  width: 100%; height: 100%;
-  background: linear-gradient(180deg, #0a1e0a 0%, #001100 100%);
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  z-index: 999;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 1s ease;
-}
-
-.final-screen.show {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-.final-text {
-  font-size: 48px;
-  font-weight: bold;
-  color: #d0f0a0;
-  text-shadow: 0 0 20px #a3d55f;
-  margin-bottom: 30px;
-  animation: zoomIn 1s ease forwards;
-}
-
-.final-axes {
-  position: relative;
-  width: 120px;
-  height: 60px;
-}
-
-.axe {
-  position: absolute;
-  font-size: 48px;
-  opacity: 0;
-  top: 0;
-  animation: axeIn 1s ease forwards;
-}
-
-.axe-left {
-  left: -80px;
-  transform: rotate(0deg);
-  animation-delay: 1s;
-}
-
-.axe-right {
-  right: -80px;
-  transform: rotate(0deg);
-  animation-delay: 1s;
-}
-
-@keyframes axeIn {
-  to {
-    opacity: 1;
-    top: 0;
-    transform: rotate(45deg) translateX(40px);
-  }
-}
-
-@keyframes zoomIn {
-  from { transform: scale(0.6); opacity: 0; }
-  to { transform: scale(1); opacity: 1; }
-}
-
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#1b382d" />
+  <title>Лісоруб 2.0</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="ui.css" />
 </head>
-<body>
-
-<div class="loader-wrapper">
-  <div class="axe-icon">🪓</div>
-  <svg class="progress-circle" width="160" height="160" viewBox="0 0 160 160">
-    <circle class="progress-bg" cx="80" cy="80" r="60" />
-    <circle class="progress-bar" cx="80" cy="80" r="60" />
-  </svg>
-</div>
-
-<div class="loading-text" id="loading-text">Загрузка...</div>
-
-<script>
-  function createLeaf() {
-    const leaf = document.createElement('div');
-    leaf.classList.add('leaf');
-    leaf.style.left = Math.random() * 100 + 'vw';
-    leaf.style.animationDuration = 4 + Math.random() * 4 + 's';
-    leaf.style.animationDelay = Math.random() * 5 + 's';
-    document.body.appendChild(leaf);
-    setTimeout(() => leaf.remove(), 9000);
-  }
-
-  setInterval(createLeaf, 500);
-
-  const progressBar = document.querySelector('.progress-bar');
-  const loadingText = document.getElementById('loading-text');
-  const circumference = 2 * Math.PI * 60;
-
-  let progress = 0;
-const interval = setInterval(() => {
-  progress += Math.random() * 15;
-  if (progress >= 100) {
-    progress = 100;
-    clearInterval(interval);
-
-    // Показываем финальный экран
-    setTimeout(() => {
-      document.getElementById('final-screen').classList.add('show');
-      setTimeout(() => {
-        window.location.href = 'loader.html';
-      }, 3000); // 3 секунды на анимацию топоров
-    }, 800); // небольшая задержка после загрузки
-  }
-
-  const offset = circumference * (1 - progress / 100);
-  progressBar.style.strokeDashoffset = offset;
-}, 250);
-
-
-</script>
-
-
-<script>
-  // Светлячки
-  function createFirefly() {
-    const firefly = document.createElement('div');
-    firefly.style.position = 'fixed';
-    firefly.style.width = '4px';
-    firefly.style.height = '4px';
-    firefly.style.borderRadius = '50%';
-    firefly.style.background = '#a3d55f';
-    firefly.style.top = Math.random() * 100 + 'vh';
-    firefly.style.left = Math.random() * 100 + 'vw';
-    firefly.style.opacity = Math.random() * 0.5 + 0.3;
-    firefly.style.boxShadow = '0 0 6px #a3d55f';
-    firefly.style.zIndex = 0;
-    firefly.style.animation = 'twinkle 3s ease-in-out infinite';
-    document.body.appendChild(firefly);
-    setTimeout(() => firefly.remove(), 10000);
-  }
-
-  setInterval(createFirefly, 800);
-
-  // Добавим анимацию в <style>
-  const style = document.createElement('style');
-  style.textContent = `
-    @keyframes twinkle {
-      0%, 100% { opacity: 0.2; transform: scale(1); }
-      50% { opacity: 1; transform: scale(1.5); }
-    }
-  `;
-  document.head.appendChild(style);
-
-  // Фразы
-  const quotes = [
-    '🌲 «Терпение — это дерево с горькими корнями и сладкими плодами.»',
-    '🍃 «В лесу каждый шаг — это путь к себе.»',
-    '🌿 «Даже самое крепкое дерево начиналось с семени.»',
-    '🪵 «В тишине леса слышно, как говорит душа.»',
-    '🍂 «Листья падают, но корни остаются.»'
-  ];
-
-  const footerQuote = document.createElement('div');
-  footerQuote.textContent = quotes[Math.floor(Math.random() * quotes.length)];
-  footerQuote.style.position = 'absolute';
-  footerQuote.style.bottom = '20px';
-  footerQuote.style.fontSize = '14px';
-  footerQuote.style.opacity = '0.6';
-  footerQuote.style.zIndex = '1';
-  footerQuote.style.textAlign = 'center';
-  footerQuote.style.width = '100%';
-  document.body.appendChild(footerQuote);
-
-  if (progress >= 100) {
-  progress = 100;
-  loadingText.textContent = 'Загрузка завершена!';
-  clearInterval(interval);
-
-  // Показываем финальный экран
-  setTimeout(() => {
-    document.getElementById('final-screen').classList.add('show');
-  }, 800); // небольшая задержка после загрузки
-
-  // Переход на главную игру через 3 секунды
-  // setTimeout(() => window.location.href = 'index.html', 4000);
-}
-
-</script>
-
-<div class="final-screen" id="final-screen">
-  <div class="final-text">Lesorub Game</div>
-  <div class="final-axes">
-    <span class="axe axe-left"></span>
-    <span class="axe axe-right"></span>
+<body class="loading-page">
+  <main class="loading-card">
+    <a class="brand" href="loader.html">
+      <span class="brand-mark" aria-hidden="true">🌲</span>
+      <span>Лісоруб <span class="muted">2.0</span></span>
+    </a>
+    <div class="loader-wrapper" aria-hidden="true">
+      <div class="axe-icon">🪓</div>
+      <svg class="progress-circle" width="164" height="164" viewBox="0 0 164 164">
+        <circle class="progress-bg" cx="82" cy="82" r="60"></circle>
+        <circle class="progress-bar" cx="82" cy="82" r="60"></circle>
+      </svg>
+    </div>
+    <p class="loading-text" id="loading-text" role="status" aria-live="polite">Готуємо ліс до подорожі…</p>
+    <a class="action-btn" href="loader.html">Пропустити вступ</a>
+  </main>
+  <p class="loading-quote">«Навіть найвище дерево колись було маленьким пагінцем».</p>
+  <div class="final-screen" id="final-screen" aria-hidden="true">
+    <p class="final-text">Ліс готовий!</p>
   </div>
-</div>
-
-
+  <script>
+    const progressBar = document.querySelector('.progress-bar');
+    const loadingText = document.getElementById('loading-text');
+    const circumference = 2 * Math.PI * 60;
+    let progress = 0;
+    const interval = setInterval(() => {
+      progress = Math.min(progress + 4, 100);
+      progressBar.style.strokeDashoffset = circumference * (1 - progress / 100);
+      if (progress === 100) {
+        clearInterval(interval);
+        loadingText.textContent = 'Ліс готовий!';
+        document.getElementById('final-screen').classList.add('show');
+        setTimeout(() => {
+          window.location.href = 'loader.html';
+        }, 450);
+      }
+    }, 50);
+  </script>
 </body>
 </html>

@@ -1,10 +1,10 @@
 {
-  "name": "Lesorub by 3ndorfin",
-  "short_name": "test",
-  "start_url": "/",
+  "name": "Лісоруб",
+  "short_name": "Лісоруб",
+  "start_url": "/index.html",
   "display": "standalone",
-  "background_color": "#222222",
-  "theme_color": "#0078D7",
+  "background_color": "#132720",
+  "theme_color": "#1b382d",
   "icons": [
     {
       "src": "/icons/icon-192.png",

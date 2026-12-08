@@ -1,94 +1,68 @@
-document.addEventListener("DOMContentLoaded", () => {
-  // Применение графики
-  function applyGraphicsQuality() {
-    const quality = localStorage.getItem('graphicsQuality') || 'medium';
-    document.body.classList.remove('graphics-low', 'graphics-medium', 'graphics-high');
-    document.body.classList.add('graphics-' + quality);
-  }
+const allAchievements = [
+  { id: 'firstClick', name: 'Перший удар' },
+  { id: 'tenWood', name: '10 одиниць деревини' },
+  { id: 'firstWorker', name: 'Перший працівник' },
+  { id: 'prestige1', name: 'Перший престиж' },
+  { id: 'wood100', name: '100 одиниць деревини' },
+  { id: 'wood500', name: '500 одиниць деревини' },
+  { id: 'wood1k', name: '1 000 одиниць деревини' },
+  { id: 'wood10k', name: '10 000 одиниць деревини' },
+  { id: 'wood100k', name: '100 000 одиниць деревини' },
+  { id: 'worker5', name: '5 працівників' },
+  { id: 'worker10', name: '10 працівників' },
+  { id: 'worker50', name: '50 працівників' },
+  { id: 'worker100', name: '100 працівників' },
+  { id: 'worker500', name: '500 працівників' },
+  { id: 'prestige5', name: '5 престижів' },
+  { id: 'prestige10', name: '10 престижів' },
+  { id: 'prestige50', name: '50 престижів' },
+  { id: 'prestige100', name: '100 престижів' },
+  { id: 'woodPerSecond10', name: '10 деревини за секунду' },
+  { id: 'woodPerSecond100', name: '100 деревини за секунду' },
+  { id: 'woodPerSecond500', name: '500 деревини за секунду' },
+  { id: 'clickNothing', name: 'Тиша в лісі' },
+  { id: 'overkill', name: 'Понад мільйон деревини' },
+  { id: 'lazy', name: 'Нехай працює команда' }
+];
 
+function readUnlockedAchievements() {
+  try {
+    const stored = JSON.parse(localStorage.getItem('achievements') || '[]');
+    return Array.isArray(stored) ? stored : [];
+  } catch (error) {
+    console.error('Не вдалося прочитати досягнення:', error);
+    return [];
+  }
+}
+
+function applyGraphicsQuality() {
+  const quality = localStorage.getItem('graphicsQuality');
+  document.body.dataset.graphics = ['low', 'medium', 'high'].includes(quality) ? quality : 'medium';
+}
+
+function renderAchievements() {
+  const list = document.getElementById('achievementsList');
+  const unlocked = readUnlockedAchievements();
+  list.replaceChildren();
+
+  allAchievements.forEach(achievement => {
+    const item = document.createElement('li');
+    const isUnlocked = unlocked.includes(achievement.id);
+    item.textContent = `${isUnlocked ? '✓' : '○'} ${achievement.name}`;
+    item.setAttribute('aria-label', `${achievement.name}: ${isUnlocked ? 'здобуто' : 'ще не здобуто'}`);
+    list.appendChild(item);
+  });
+}
+
+document.addEventListener('DOMContentLoaded', () => {
   applyGraphicsQuality();
-
-  const list = document.getElementById("achievementsList");
-  const achievements = JSON.parse(localStorage.getItem("achievements")) || [];
-
-  const allAchievements = [
-    { id: 'firstClick', name: 'Перший удар' },
-    { id: 'tenWood', name: '10 дерева!' },
-    { id: 'firstWorker', name: 'Перший робітник' },
-    { id: 'prestige1', name: 'Перший престиж' },
-    { id: 'wood100', name: '100 дерева' },
-    { id: 'wood500', name: '500 дерева' },
-    { id: 'wood1k', name: '1000 дерева' },
-    { id: 'wood10k', name: '10 000 дерева' },
-    { id: 'wood100k', name: '100 000 дерева' },
-    { id: 'worker5', name: '5 робітників' },
-    { id: 'worker10', name: '10 робітників' },
-    { id: 'worker50', name: '50 робітників' },
-    { id: 'worker100', name: '100 робітників' },
-    { id: 'worker500', name: '500 робітників' },
-    { id: 'prestige5', name: '5 престижів' },
-    { id: 'prestige10', name: '10 престижів' },
-    { id: 'prestige50', name: '50 престижів' },
-    { id: 'prestige100', name: '100 престижів' },
-    { id: 'woodPerSecond10', name: '10 дерева в сек' },
-    { id: 'woodPerSecond100', name: '100 дерева в сек' },
-    { id: 'woodPerSecond500', name: '500 дерева в сек' },
-    { id: 'clickNothing', name: 'Нічого не сталося' },
-    { id: 'overkill', name: 'Більше ніж потрібно' },
-    { id: 'lazy', name: 'Нехай інші працюють' }
-  ];
-
-  allAchievements.forEach(a => {
-    const li = document.createElement("li");
-    li.textContent = `${a.name} ${achievements.includes(a.id) ? "✅" : "❌"}`;
-    list.appendChild(li);
+  renderAchievements();
+  document.getElementById('closeAchievements').addEventListener('click', () => {
+    window.location.href = 'menu.html';
   });
-
-  document.getElementById("closeAchievements").addEventListener("click", () => {
-    window.location.href = "menu.html";
-  });
-
-  // Частицы
-  if (typeof particlesJS === 'function') {
-    particlesJS('particles-js', {
-      "particles": {
-        "number": { "value": 60, "density": { "enable": true, "value_area": 800 } },
-        "color": { "value": "#ffffff" },
-        "shape": { "type": "circle" },
-        "opacity": { "value": 0.3 },
-        "size": { "value": 3 },
-        "line_linked": {
-          "enable": true,
-          "distance": 150,
-          "color": "#ffffff",
-          "opacity": 0.2,
-          "width": 1
-        },
-        "move": { "enable": true, "speed": 2 }
-      },
-      "interactivity": {
-        "events": { "onhover": { "enable": true, "mode": "repulse" } }
-      },
-      "retina_detect": true
-    });
-  }
-
-  // Громкость
-  const audio = document.getElementById('bg-music');
-  let savedVolume = localStorage.getItem('musicVolume');
-  if (savedVolume === null) savedVolume = 50;
-  if (audio) audio.volume = savedVolume / 100;
 });
 
-// Следим за изменением графики
-window.addEventListener('storage', (e) => {
-  if (e.key === 'graphicsQuality') {
-    document.body.classList.remove('graphics-low', 'graphics-medium', 'graphics-high');
-    document.body.classList.add('graphics-' + e.newValue);
-  }
-
-  if (e.key === 'musicVolume') {
-    const audio = document.getElementById('bg-music');
-    if (audio) audio.volume = e.newValue / 100;
-  }
+window.addEventListener('storage', event => {
+  if (event.key === 'graphicsQuality') applyGraphicsQuality();
+  if (event.key === 'achievements') renderAchievements();
 });

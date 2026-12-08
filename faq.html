@@ -1,42 +1,41 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="uk">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>FAQ — Часто задаваемые вопросы</title>
-  <link rel="stylesheet" href="menu.css" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#1b382d" />
+  <title>Лісоруб — довідка</title>
+  <link rel="stylesheet" href="ui.css" />
 </head>
 <body>
-  <div class="faq-container">
-    <h1>FAQ — Часто задаваемые вопросы</h1>
-    <div class="faq-content">
-      <h3>1. Как начать игру?</h3>
-      <p>Нажмите кнопку "Начать игру" в главном меню.</p>
-      
-      <h3>2. Как открыть магазин?</h3>
-      <p>Перейдите в раздел "Магазин" из меню.</p>
-      
-      <h3>3. Где найти настройки?</h3>
-      <p>Нажмите кнопку "Настройки" в главном меню.</p>
-      
-      <h3>4. Можно ли сохранить прогресс?</h3>
-      <p>В игре автоматически сохраняется прогресс.</p>
-    </div>
-
-    <div class="faq-buttons">
-      <button id="backBtn">← Назад в меню</button>
-      <button id="continueBtn">Продолжить игру →</button>
-    </div>
-  </div>
-
-  <script>
-    document.getElementById('backBtn').addEventListener('click', () => {
-      window.location.href = 'index.html';
-    });
-
-    document.getElementById('continueBtn').addEventListener('click', () => {
-      window.location.href = 'menu.html';
-    });
-  </script>
+  <main class="page-shell">
+    <header class="page-header">
+      <a class="brand" href="loader.html">
+        <span class="brand-mark" aria-hidden="true">🌲</span>
+        <span>Лісоруб <span class="muted">2.0</span></span>
+      </a>
+      <a class="text-link" href="updates.html">Що нового?</a>
+    </header>
+    <section class="faq-container">
+      <p class="eyebrow">Підказки мандрівникам</p>
+      <h1>Довідка</h1>
+      <div class="faq-content">
+        <h3>Як почати грати?</h3>
+        <p>Увійди в акаунт, а потім натисни «Увійти до лісу».</p>
+        <h3>Як здобувати деревину?</h3>
+        <p>Натискай на дерево або наймай працівників для автоматичного виробництва.</p>
+        <h3>Як працює престиж?</h3>
+        <p>Коли назбираєш 10&nbsp;000 деревини, престиж обміняє поточну деревину й працівників на постійний бонус.</p>
+        <h3>Де знайти налаштування й крамницю?</h3>
+        <p>Скористайся навігацією внизу екрана або кнопками на сторінці гри.</p>
+        <h3>Чи зберігається прогрес?</h3>
+        <p>Ігровий прогрес зберігається в акаунті та локально на пристрої.</p>
+      </div>
+      <div class="faq-buttons">
+        <a class="action-btn" href="loader.html">← До меню</a>
+        <a class="action-btn" href="menu.html">Продовжити гру →</a>
+      </div>
+    </section>
+  </main>
 </body>
 </html>

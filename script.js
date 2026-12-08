@@ -38,30 +38,30 @@ const music = document.getElementById('bg-music');
 const musicButton = document.getElementById('toggle-music');
 
 const achievements = [
-  { id: 'firstClick', name: 'Первый удар', condition: () => wood >= 1 },
-  { id: 'tenWood', name: '10 дерева!', condition: () => wood >= 10 },
-  { id: 'firstWorker', name: 'Первый рабочий', condition: () => workers >= 1 },
-  { id: 'prestige1', name: 'Первый престиж', condition: () => prestigeBonus >= 1 },
-  { id: 'wood100', name: '100 дерева', condition: () => wood >= 100 },
-  { id: 'wood500', name: '500 дерева', condition: () => wood >= 500 },
-  { id: 'wood1k', name: '1000 дерева', condition: () => wood >= 1000 },
-  { id: 'wood10k', name: '10 000 дерева', condition: () => wood >= 10000 },
-  { id: 'wood100k', name: '100 000 дерева', condition: () => wood >= 100000 },
-  { id: 'worker5', name: '5 рабочих', condition: () => workers >= 5 },
-  { id: 'worker10', name: '10 рабочих', condition: () => workers >= 10 },
-  { id: 'worker50', name: '50 рабочих', condition: () => workers >= 50 },
-  { id: 'worker100', name: '100 рабочих', condition: () => workers >= 100 },
-  { id: 'worker500', name: '500 рабочих', condition: () => workers >= 500 },
-  { id: 'prestige5', name: '5 престижей', condition: () => prestigeBonus >= 5 },
-  { id: 'prestige10', name: '10 престижей', condition: () => prestigeBonus >= 10 },
-  { id: 'prestige50', name: '50 престижей', condition: () => prestigeBonus >= 50 },
-  { id: 'prestige100', name: '100 престижей', condition: () => prestigeBonus >= 100 },
-  { id: 'woodPerSecond10', name: '10 дерева в сек', condition: () => workers * (1 + prestigeBonus) >= 10 },
-  { id: 'woodPerSecond100', name: '100 дерева в сек', condition: () => workers * (1 + prestigeBonus) >= 100 },
-  { id: 'woodPerSecond500', name: '500 дерева в сек', condition: () => workers * (1 + prestigeBonus) >= 500 },
-  { id: 'clickNothing', name: 'Ничего не произошло', condition: () => wood === 0 && workers === 0 && prestigeBonus === 0 },
-  { id: 'overkill', name: 'Больше чем нужно', condition: () => wood >= 1000000 },
-  { id: 'lazy', name: 'Пусть другие работают', condition: () => workers >= 100 && wood === 0 }
+  { id: 'firstClick', name: 'Перший удар', condition: () => wood >= 1 },
+  { id: 'tenWood', name: '10 одиниць деревини', condition: () => wood >= 10 },
+  { id: 'firstWorker', name: 'Перший працівник', condition: () => workers >= 1 },
+  { id: 'prestige1', name: 'Перший престиж', condition: () => prestigeBonus >= 1 },
+  { id: 'wood100', name: '100 одиниць деревини', condition: () => wood >= 100 },
+  { id: 'wood500', name: '500 одиниць деревини', condition: () => wood >= 500 },
+  { id: 'wood1k', name: '1 000 одиниць деревини', condition: () => wood >= 1000 },
+  { id: 'wood10k', name: '10 000 одиниць деревини', condition: () => wood >= 10000 },
+  { id: 'wood100k', name: '100 000 одиниць деревини', condition: () => wood >= 100000 },
+  { id: 'worker5', name: '5 працівників', condition: () => workers >= 5 },
+  { id: 'worker10', name: '10 працівників', condition: () => workers >= 10 },
+  { id: 'worker50', name: '50 працівників', condition: () => workers >= 50 },
+  { id: 'worker100', name: '100 працівників', condition: () => workers >= 100 },
+  { id: 'worker500', name: '500 працівників', condition: () => workers >= 500 },
+  { id: 'prestige5', name: '5 престижів', condition: () => prestigeBonus >= 5 },
+  { id: 'prestige10', name: '10 престижів', condition: () => prestigeBonus >= 10 },
+  { id: 'prestige50', name: '50 престижів', condition: () => prestigeBonus >= 50 },
+  { id: 'prestige100', name: '100 престижів', condition: () => prestigeBonus >= 100 },
+  { id: 'woodPerSecond10', name: '10 деревини за секунду', condition: () => workers * (1 + prestigeBonus) >= 10 },
+  { id: 'woodPerSecond100', name: '100 деревини за секунду', condition: () => workers * (1 + prestigeBonus) >= 100 },
+  { id: 'woodPerSecond500', name: '500 деревини за секунду', condition: () => workers * (1 + prestigeBonus) >= 500 },
+  { id: 'clickNothing', name: 'Тиша в лісі', condition: () => wood === 0 && workers === 0 && prestigeBonus === 0 },
+  { id: 'overkill', name: 'Понад мільйон деревини', condition: () => wood >= 1000000 },
+  { id: 'lazy', name: 'Нехай працює команда', condition: () => workers >= 100 && wood === 0 }
 ];
 
 window.gameStats = {
@@ -83,7 +83,7 @@ function readAchievements() {
     const saved = JSON.parse(localStorage.getItem('achievements') || '[]');
     return Array.isArray(saved) ? saved.filter(id => typeof id === 'string') : [];
   } catch (error) {
-    console.error('Не удалось прочитать локальные достижения:', error);
+    console.error('Не вдалося прочитати досягнення:', error);
     return [];
   }
 }
@@ -127,7 +127,7 @@ function readProgressBackup(uid) {
     const data = JSON.parse(backup);
     return data && typeof data === 'object' ? data : null;
   } catch (error) {
-    console.error(`Не удалось прочитать резервную копию прогресса ${uid}:`, error);
+    console.error(`Не вдалося прочитати резервну копію прогресу ${uid}:`, error);
     return null;
   }
 }
@@ -168,7 +168,7 @@ function saveProgress() {
 
   saveQueue = saveQueue
     .catch(error => {
-      console.error('Предыдущая запись прогресса завершилась ошибкой:', error);
+      console.error('Попереднє збереження прогресу завершилося помилкою:', error);
     })
     .then(() => userRef.transaction(currentData => {
       if (currentData && Number(currentData.updatedAt) > lastCloudUpdatedAt) return;
@@ -183,8 +183,8 @@ function saveProgress() {
       }
     })
     .catch(error => {
-      console.error('Ошибка при сохранении прогресса в Firebase:', error);
-      showNotification('Не удалось сохранить прогресс в облаке. Локальная копия сохранена.', 'error');
+      console.error('Помилка збереження прогресу у Firebase:', error);
+      showNotification('Не вдалося зберегти прогрес у хмарі. Локальну копію збережено.', 'error');
     });
 
   return saveQueue;
@@ -237,22 +237,22 @@ async function loadProgress(uid, generation) {
     await saveProgress();
   } catch (error) {
     if (generation !== authGeneration || currentUserId !== uid) return;
-    console.error('Ошибка при загрузке прогресса из Firebase:', error);
+    console.error('Помилка завантаження прогресу з Firebase:', error);
     applyProgress(localProgress);
     calculateOfflineWood();
     gameReady = true;
     storeLocalProgress();
     updateDisplay();
     checkAchievements();
-    showNotification('Облако недоступно. Игра продолжит работу с локальным сохранением.', 'error');
+    showNotification('Хмара недоступна. Гра продовжить роботу з локальним збереженням.', 'error');
   }
 }
 
 function updateDisplay() {
-  woodEl.textContent = Math.floor(wood).toLocaleString();
-  workersEl.textContent = Math.floor(workers).toLocaleString();
-  woodPerSecondEl.textContent = (workers * (1 + prestigeBonus)).toLocaleString();
-  prestigeDisplay.textContent = `⭐ Престиж: ${prestigeBonus}`;
+  woodEl.textContent = Math.floor(wood).toLocaleString('uk-UA');
+  workersEl.textContent = Math.floor(workers).toLocaleString('uk-UA');
+  woodPerSecondEl.textContent = (workers * (1 + prestigeBonus)).toLocaleString('uk-UA');
+  prestigeDisplay.textContent = prestigeBonus.toLocaleString('uk-UA');
   storeLocalProgress();
 }
 
@@ -263,7 +263,7 @@ function checkAchievements() {
     if (!unlockedAchievements.includes(achievement.id) && achievement.condition()) {
       unlockedAchievements.push(achievement.id);
       changed = true;
-      vementPopup(`🏆 Достижение разблокировано: ${achievement.name}`);
+      vementPopup(`🏆 Нове досягнення: ${achievement.name}`);
     }
   });
 
@@ -310,7 +310,7 @@ function calculateOfflineWood() {
 
   if (Number.isFinite(accumulatedWood) && accumulatedWood > 0) {
     wood += accumulatedWood;
-    showOfflineNotification(`Пока вас не было, вы накопили ${accumulatedWood.toLocaleString()} дерева!`);
+    showOfflineNotification(`Поки тебе не було, зібрано ${accumulatedWood.toLocaleString('uk-UA')} деревини.`);
   }
 
   lastVisit = now;
@@ -333,7 +333,7 @@ buyWorkerBtn.addEventListener('click', () => {
   if (!gameReady) return;
   const workerPrice = 10;
   if (wood < workerPrice) {
-    showNotification('Недостаточно дерева для найма рабочего.', 'error');
+    showNotification('Недостатньо деревини, щоб найняти працівника.', 'error');
     return;
   }
 
@@ -348,7 +348,7 @@ buyWorkerBtn.addEventListener('click', () => {
 resetGameBtn.addEventListener('click', () => {
   if (!gameReady) return;
   if (wood < 10000) {
-    vementPopup('Для престижа нужно хотя бы 10000 дерева.');
+    vementPopup('Для престижу потрібно щонайменше 10 000 деревини.');
     return;
   }
 
@@ -357,7 +357,7 @@ resetGameBtn.addEventListener('click', () => {
   prestigeBonus++;
   updateDisplay();
   checkAchievements();
-  vementPopup(`🔁 Престиж! Новый бонус: +${prestigeBonus}`);
+  vementPopup(`🔁 Престиж! Тепер бонус становить +${prestigeBonus}.`);
   saveProgress();
 });
 
@@ -377,7 +377,7 @@ chopBtn.addEventListener('click', () => {
     clicksRequired = getRandomClicks();
     window.gameStats.treesCut++;
     window.gameStats.coinsCollected += reward;
-    vementPopup(`🌲 Вы срубили дерево и получили ${reward} дерева!`);
+    vementPopup(`🌲 Ти зрубав дерево й отримав ${reward} деревини!`);
     updateDisplay();
     checkAchievements();
     saveProgress();
@@ -393,7 +393,7 @@ document.getElementById('settingsBtn').addEventListener('click', () => {
 music.volume = readNumber('musicVolume', 50) / 100;
 if (localStorage.getItem('musicEnabled') === 'true') {
   music.play().catch(error => {
-    console.error('Не удалось автоматически запустить музыку:', error);
+    console.error('Не вдалося автоматично запустити музику:', error);
   });
 }
 musicButton.addEventListener('click', () => {
@@ -402,8 +402,8 @@ musicButton.addEventListener('click', () => {
       localStorage.setItem('musicEnabled', 'true');
       musicButton.textContent = '🔊';
     }).catch(error => {
-      console.error('Не удалось запустить музыку:', error);
-      showNotification('Не удалось запустить музыку. Нажмите кнопку ещё раз.', 'error');
+      console.error('Не вдалося запустити музику:', error);
+      showNotification('Не вдалося запустити музику. Натисни кнопку ще раз.', 'error');
     });
   } else {
     music.pause();
@@ -441,6 +441,5 @@ setInterval(saveProgress, 30000);
 window.addEventListener('beforeunload', saveProgress);
 window.addEventListener('pagehide', saveProgress);
 
-document.body.classList.remove('graphics-low', 'graphics-medium', 'graphics-high');
 const savedGraphics = localStorage.getItem('graphicsQuality');
-document.body.classList.add(`graphics-${['low', 'medium', 'high'].includes(savedGraphics) ? savedGraphics : 'high'}`);
+document.body.dataset.graphics = ['low', 'medium', 'high'].includes(savedGraphics) ? savedGraphics : 'medium';

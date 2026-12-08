@@ -1,84 +1,86 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="uk">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Магазин профиля</title>
-    <link rel="stylesheet" href="magazine.css">
-    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#1b382d" />
+  <title>Лісоруб — крамниця профілю</title>
+  <link rel="stylesheet" href="ui.css" />
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
 </head>
 <body>
+  <main class="shop-container">
+    <header class="page-header">
+      <a class="brand" href="menu.html">
+        <span class="brand-mark" aria-hidden="true">🌲</span>
+        <span>Лісоруб <span class="muted">2.0</span></span>
+      </a>
+      <div class="header-actions">
+        <a class="text-link" href="updates.html">Що нового?</a>
+        <a class="action-btn" href="profile.html">← Профіль</a>
+      </div>
+    </header>
 
-    <!-- Контейнер для всего магазина -->
-    <div class="shop-container">
-        
-        <!-- Заголовок магазина -->
-        <header class="shop-header">
-            <h1>Магазин профиля</h1>
-            <p>Используйте дерево для покупки товаров</p>
-        </header>
+    <section class="shop-header">
+      <p class="eyebrow">Затишні зміни для твого профілю</p>
+      <h1>Крамниця профілю</h1>
+      <p class="muted">Використовуй деревину, щоб змінити свій псевдонім.</p>
+      <p class="resource-item">Баланс деревини <strong><span id="profileWood">0</span> 🪵</strong></p>
+    </section>
 
-        <!-- Баланс дерева -->
-        <div class="profile-info">
-            <p>Ваш баланс дерева: <span id="profileWood">0</span> 🪵</p>
+    <section class="shop-items" aria-label="Товари крамниці">
+      <article class="shop-item" data-price="200">
+        <div class="item-content">
+          <p class="eyebrow">Персоналізація</p>
+          <h2 class="item-title">Зміна псевдоніма</h2>
+          <p class="item-price">200 одиниць деревини</p>
         </div>
+        <button class="buy-btn" id="changeNicknameBtn" type="button">Обрати</button>
+      </article>
+    </section>
 
-        <!-- Товары магазина -->
-        <section class="shop-items">
-            <!-- Товар: Сменить ник -->
-            <div class="shop-item" data-price="200">
-    <div class="item-content">
-        <h2 class="item-title">Изменить ник</h2>
-        <p class="item-price">Цена: 200 дерева</p>
+    <nav class="primary-nav" aria-label="Розділи гри">
+      <a href="menu.html">🌲 Ліс</a>
+      <a href="magazine.html" aria-current="page">🛒 Крамниця</a>
+      <a href="achievements.html">🏆 Нагороди</a>
+      <a href="profile.html">👤 Профіль</a>
+      <a href="settings.html">⚙️ Параметри</a>
+    </nav>
+  </main>
+
+  <div class="modal hidden" id="changeNicknameModal" role="dialog" aria-modal="true" aria-labelledby="changeNicknameTitle">
+    <div class="modal-content">
+      <p class="eyebrow">200 одиниць деревини</p>
+      <h2 id="changeNicknameTitle">Обери новий псевдонім</h2>
+      <label class="sr-only" for="newNicknameInput">Новий псевдонім</label>
+      <input type="text" id="newNicknameInput" maxlength="24" autocomplete="nickname" placeholder="До 24 символів" />
+      <div class="modal-actions">
+        <button id="saveNewNicknameBtn" type="button">Підтвердити покупку</button>
+        <button id="cancelChangeNicknameBtn" class="secondary-button" type="button">Скасувати</button>
+      </div>
     </div>
-    <button class="buy-btn" id="changeNicknameBtn" type="button">Купить</button>
-</div>
+  </div>
 
-        </section>
-        
-
-        <!-- Модальные окна -->
-        <div class="modal" id="changeNicknameModal">
-            <div class="modal-content">
-                <h2>Введите новый ник</h2>
-                <input type="text" id="newNicknameInput" placeholder="Ваш новый ник" />
-                <div class="modal-actions">
-                    <button id="saveNewNicknameBtn" class="btn">Сохранить</button>
-                    <button id="cancelChangeNicknameBtn" class="btn">Отмена</button>
-                </div>
-            </div>
-        </div>
-
-        <!-- Модальные окна для успешной покупки -->
-        <div class="modal" id="successModal">
-            <div class="modal-content">
-                <h2>Покупка успешна!</h2>
-                <p>Вы успешно приобрели товар.</p>
-                <button id="closeSuccessModalBtn" class="btn">Закрыть</button>
-            </div>
-        </div>
-
-        <!-- Модальные окна для ошибки (недостаточно дерева) -->
-        <div class="modal" id="errorModal">
-            <div class="modal-content">
-                <h2>Ошибка</h2>
-                <p>У вас недостаточно дерева для покупки.</p>
-                <button id="closeErrorModalBtn" class="btn">Закрыть</button>
-            </div>
-        </div>
+  <div class="modal hidden" id="successModal" role="dialog" aria-modal="true" aria-labelledby="successTitle">
+    <div class="modal-content">
+      <h2 id="successTitle">Покупку завершено</h2>
+      <p>Псевдонім успішно змінено.</p>
+      <button id="closeSuccessModalBtn" type="button">Добре</button>
     </div>
+  </div>
 
-    <div id="fallingCoins"></div> <!-- Контейнер для падающих монет -->
+  <div class="modal hidden" id="errorModal" role="dialog" aria-modal="true" aria-labelledby="errorTitle">
+    <div class="modal-content">
+      <h2 id="errorTitle">Недостатньо деревини</h2>
+      <p>Збери ще трохи деревини й повернись до крамниці.</p>
+      <button id="closeErrorModalBtn" type="button">Зрозуміло</button>
+    </div>
+  </div>
 
-    <div id="toastContainer" class="toast-container"></div>
-
-
-   <a href="profile.html" class="logout-btn">
-    <img src="icons/logout-icon.png" alt="Exit">
-</a>
-
-    <script src="magazine.js"></script>
+  <div id="fallingCoins" aria-hidden="true"></div>
+  <div id="toastContainer" class="toast-container" role="status" aria-live="polite"></div>
+  <script src="magazine.js"></script>
 </body>
 </html>

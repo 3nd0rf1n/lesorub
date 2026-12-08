@@ -1,122 +1,60 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="uk">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Меню игры</title>
-  <link rel="stylesheet" href="menu.css" />
-  <link rel="manifest" href="/manifest.json" />
-  <meta name="theme-color" content="#0078D7" />
-
-  <!-- Firebase -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#1b382d" />
+  <title>Лісоруб — головне меню</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="ui.css" />
   <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
   <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
 </head>
+<body class="menu-page">
+  <main class="menu-container">
+    <a class="brand" href="index.html">
+      <span class="brand-mark" aria-hidden="true">🌲</span>
+      <span>Лісоруб <span class="muted">2.0</span></span>
+    </a>
+    <p class="eyebrow">Твій затишний лісовий прихисток</p>
+    <h1>Відкрий свою лісову історію</h1>
+    <p id="welcomeMessage" class="muted" hidden>Вітаємо, <strong id="userName"></strong>!</p>
 
-<body>
-
-  <div class="menu-container">
-    <h1>Добро пожаловать в игру!</h1>
-    <p id="welcomeMessage" style="display: none;">👋 Привет, <span id="userName"></span>!</p>
-    <nav class="menu-buttons">
-      <button id="loginBtn" class="neon-button">Войти</button>
-      <button id="logoutBtn" class="neon-button" style="display: none;">Выйти</button>
-      <button id="startGameBtn">Начать игру</button>
-      <button id="settingsBtn">Настройки</button>
-      <button id="shopBtn">Магазин</button>
+    <nav class="menu-buttons" aria-label="Головне меню">
+      <button id="loginBtn" type="button">Увійти через Google</button>
+      <button id="logoutBtn" class="secondary-button" type="button" hidden>Вийти з акаунта</button>
+      <button id="startGameBtn" type="button">Увійти до лісу</button>
+      <button id="settingsBtn" class="secondary-button" type="button">Налаштування</button>
+      <button id="shopBtn" class="secondary-button" type="button">Крамниця</button>
+      <button id="faqBtn" class="secondary-button" type="button">Довідка</button>
+      <a class="action-btn" href="updates.html">Історія оновлень</a>
+      <button id="whatsNewBtn" class="secondary-button" type="button">Що нового?</button>
     </nav>
+  </main>
+
+  <p id="tip" class="tip-container" aria-live="polite"></p>
+  <div id="notification" role="status" aria-live="polite" hidden></div>
+
+  <div id="updatePopup" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="updateTitle">
+    <section class="modal-content update-popup">
+      <div class="update-hero">
+        <p class="eyebrow">Особлива подія</p>
+        <h2 id="updateTitle">ВЕЛИКЕ ОНОВЛЕННЯ 2.0</h2>
+        <p>Лісоруб отримав новий вигляд: зручніший, швидший і створений для гри на будь-якому екрані.</p>
+      </div>
+      <ul class="update-points">
+        <li>Повністю оновлений інтерфейс у лісовій стилістиці.</li>
+        <li>Зручна навігація та адаптація для смартфонів і планшетів.</li>
+        <li>Стабільніше збереження прогресу й технічні вдосконалення.</li>
+        <li>Твій акаунт, досягнення та ігровий прогрес залишаються з тобою.</li>
+      </ul>
+      <div class="modal-actions">
+        <button id="launchUpdatedForestBtn" type="button">Увійти в оновлений ліс</button>
+        <a class="action-btn" href="updates.html">Історія оновлень</a>
+        <button id="acknowledgeUpdateBtn" class="secondary-button" type="button">Продовжити огляд</button>
+      </div>
+    </section>
   </div>
-
-  <!-- Кнопка FAQ снизу справа -->
-  <button id="faqBtn" title="FAQ">FAQ</button>
-
-  <div id="tip" class="tip-container"></div>
-
-  <div id="updatePopup" class="update-popup">
-    <h2>🆕 Новое обновление</h2>
-    <h3>Версия 1.2 Alpha</h3>
-    <ul>
-      <li>Добавлен Профиль!</li>
-      <li>Исправлен баг с синим квадратиком на всех объектах!</li>
-      <li>Добавлен магазин!</li>
-      <li>Добавлена возможность сменить ник в профиле - в магазине!</li>
-      <li>Мелкие улучшеня!</li>
-    </ul>
-  </div>
-
-  <!-- Уведомление -->
-  <div id="notification" class="tip-container" style="display: none;"></div>
-
-  <script>
-    // Firebase инициализация
-    const firebaseConfig = {
-      apiKey: "AIzaSyAOqsclFbwauR4XyadH1TNJys149Mx7tHI",
-      authDomain: "lesorub-e022b.firebaseapp.com",
-      databaseURL: "https://lesorub-e022b-default-rtdb.firebaseio.com",
-      projectId: "lesorub-e022b",
-      storageBucket: "lesorub-e022b.appspot.com",
-      messagingSenderId: "634001284128",
-      appId: "1:634001284128:web:3002d6d0bc1338ff1c7045"
-    };
-    firebase.initializeApp(firebaseConfig);
-
-    const loginBtn = document.getElementById('loginBtn');
-    const logoutBtn = document.getElementById('logoutBtn');
-    const startGameBtn = document.getElementById('startGameBtn');
-    const welcomeMessage = document.getElementById('welcomeMessage');
-    const userNameSpan = document.getElementById('userName');
-    const notification = document.getElementById('notification');
-
-    firebase.auth().onAuthStateChanged(user => {
-      if (user) {
-        loginBtn.style.display = 'none';
-        logoutBtn.style.display = 'inline-block';
-        welcomeMessage.style.display = 'block';
-        userNameSpan.textContent = user.displayName || user.email;
-      } else {
-        loginBtn.style.display = 'inline-block';
-        logoutBtn.style.display = 'none';
-        welcomeMessage.style.display = 'none';
-        userNameSpan.textContent = '';
-      }
-    });
-
-    loginBtn.addEventListener('click', () => {
-      const provider = new firebase.auth.GoogleAuthProvider();
-      firebase.auth().signInWithPopup(provider).catch(err => {
-        console.error("Ошибка входа:", err);
-        showNotification('Ошибка входа: ' + err.message);
-      });
-    });
-
-    logoutBtn.addEventListener('click', () => {
-      firebase.auth().signOut().catch(err => {
-        console.error("Ошибка выхода:", err);
-        showNotification('Ошибка выхода: ' + err.message);
-      });
-    });
-
-    startGameBtn.addEventListener('click', () => {
-      const user = firebase.auth().currentUser;
-      if (user) {
-        window.location.href = 'menu.html';
-      } else {
-        showNotification('Пользователь не вошел в аккаунт!');
-      }
-    });
-
-    document.getElementById('faqBtn').addEventListener('click', () => {
-      window.location.href = 'faq.html';
-    });
-
-    function showNotification(message) {
-      notification.textContent = message;
-      notification.style.display = 'block';
-      setTimeout(() => {
-        notification.style.display = 'none';
-      }, 3000);
-    }
-  </script>
 
   <script src="menu.js"></script>
 </body>

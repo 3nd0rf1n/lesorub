@@ -1,79 +1,84 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="uk">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Настройки</title>
-  <link rel="stylesheet" href="menu.css" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#1b382d" />
+  <title>Лісоруб — налаштування</title>
+  <link rel="stylesheet" href="ui.css" />
 </head>
-
 <body>
-  <div class="faq-container">
-    <h1>Настройки</h1>
-
-    <div class="setting-item">
-      <label for="volumeRange">Громкость: <span id="volumeValue">50%</span></label>
-      <input type="range" id="volumeRange" min="0" max="100" step="1" />
-    </div>
-
-    <audio id="bg-music" src="background-music.mp3" loop></audio>
-
-    <div class="setting-item">
-      <label for="graphicsSelect">Качество графики:</label>
-      <select id="graphicsSelect">
-        <option value="low">Низкое</option>
-        <option value="medium">Среднее</option>
-        <option value="high">Высокое</option>
-      </select>
-    </div>
-
-    <div class="faq-buttons" style="margin-top: 40px;">
-      <button id="backBtn">← Назад</button>
-      <button id="applyBtn">Применить и продолжить →</button>
-    </div>
-
-  </div>
+  <main class="page-shell">
+    <header class="page-header">
+      <a class="brand" href="menu.html">
+        <span class="brand-mark" aria-hidden="true">🌲</span>
+        <span>Лісоруб <span class="muted">2.0</span></span>
+      </a>
+      <a class="text-link" href="updates.html">Що нового?</a>
+    </header>
+    <section class="faq-container">
+      <p class="eyebrow">Підлаштуй гру для себе</p>
+      <h1>Налаштування</h1>
+      <div class="settings-list">
+        <div class="setting-item">
+          <label for="volumeRange">Гучність музики: <span id="volumeValue">50%</span></label>
+          <input type="range" id="volumeRange" min="0" max="100" step="1" value="50" />
+        </div>
+        <div class="setting-item">
+          <label for="graphicsSelect">Якість графіки</label>
+          <select id="graphicsSelect">
+            <option value="low">Низька</option>
+            <option value="medium">Середня</option>
+            <option value="high">Висока</option>
+          </select>
+        </div>
+      </div>
+      <audio id="bg-music" src="background-music.mp3" loop preload="none"></audio>
+      <div class="faq-buttons">
+        <button id="backBtn" class="secondary-button" type="button">← Назад</button>
+        <button id="applyBtn" type="button">Зберегти й повернутися до гри</button>
+      </div>
+    </section>
+  </main>
 
   <script>
     const volumeRange = document.getElementById('volumeRange');
-const volumeValue = document.getElementById('volumeValue');
-const graphicsSelect = document.getElementById('graphicsSelect');
-const audio = document.getElementById('bg-music');
+    const volumeValue = document.getElementById('volumeValue');
+    const graphicsSelect = document.getElementById('graphicsSelect');
+    const audio = document.getElementById('bg-music');
 
-function loadSettings() {
-  const savedVolume = localStorage.getItem('musicVolume');
-  const savedGraphics = localStorage.getItem('graphicsQuality');
+    function loadSettings() {
+      const savedVolume = localStorage.getItem('musicVolume');
+      const savedGraphics = localStorage.getItem('graphicsQuality');
+      volumeRange.value = savedVolume !== null ? savedVolume : '50';
+      volumeValue.textContent = `${volumeRange.value}%`;
+      graphicsSelect.value = ['low', 'medium', 'high'].includes(savedGraphics) ? savedGraphics : 'medium';
+      audio.volume = Number(volumeRange.value) / 100;
+    }
 
-  volumeRange.value = savedVolume !== null ? savedVolume : 50;
-  volumeValue.textContent = volumeRange.value + '%';
+    function saveSettings() {
+      localStorage.setItem('musicVolume', volumeRange.value);
+      localStorage.setItem('graphicsQuality', graphicsSelect.value);
+    }
 
-  graphicsSelect.value = savedGraphics !== null ? savedGraphics : 'medium';
+    volumeRange.addEventListener('input', () => {
+      volumeValue.textContent = `${volumeRange.value}%`;
+      audio.volume = Number(volumeRange.value) / 100;
+    });
 
-  audio.volume = volumeRange.value / 100; // выставляем громкость аудио при загрузке
-}
+    document.getElementById('backBtn').addEventListener('click', () => {
+      if (window.history.length > 1) window.history.back();
+      else window.location.href = 'loader.html';
+    });
 
-function saveSettings() {
-  localStorage.setItem('musicVolume', volumeRange.value);
-  localStorage.setItem('graphicsQuality', graphicsSelect.value);
-}
+    document.getElementById('applyBtn').addEventListener('click', () => {
+      saveSettings();
+      window.location.href = new URLSearchParams(window.location.search).get('return') === 'loader'
+        ? 'loader.html'
+        : 'menu.html';
+    });
 
-// Меняем громкость и текст сразу при движении ползунка
-volumeRange.addEventListener('input', () => {
-  volumeValue.textContent = volumeRange.value + '%';
-  audio.volume = volumeRange.value / 100;
-});
-
-document.getElementById('backBtn').addEventListener('click', () => {
-  window.history.back();
-});
-
-document.getElementById('applyBtn').addEventListener('click', () => {
-  saveSettings();
-  window.location.href = 'menu.html';
-});
-
-loadSettings();
-
+    loadSettings();
   </script>
 </body>
 </html>

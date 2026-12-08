@@ -1,155 +1,104 @@
-// Загрузка данных профиля (дерево, рабочие, время)
 function loadProfile() {
-  const wood = parseInt(localStorage.getItem('wood')) || 0;
-  const workers = parseInt(localStorage.getItem('workers')) || 0;
-  const playedTime = parseInt(localStorage.getItem('playedTime')) || 0;
+  const wood = Math.max(0, Number(localStorage.getItem('wood')) || 0);
+  const workers = Math.max(0, Number(localStorage.getItem('workers')) || 0);
+  const playedTime = Math.max(0, Number(localStorage.getItem('playedTime')) || 0);
   const avatar = localStorage.getItem('profileAvatar') || '';
   const banner = localStorage.getItem('profileBanner') || '';
   return { wood, workers, playedTime, avatar, banner };
 }
 
-// Формат времени
-function formatPlayedTime(ms) {
-  let totalSeconds = Math.floor(ms / 1000);
+function formatPlayedTime(milliseconds) {
+  let totalSeconds = Math.floor(milliseconds / 1000);
   const hours = Math.floor(totalSeconds / 3600);
   totalSeconds %= 3600;
   const minutes = Math.floor(totalSeconds / 60);
   const seconds = totalSeconds % 60;
-
-  return `${hours.toString().padStart(2,'0')}:${minutes.toString().padStart(2,'0')}:${seconds.toString().padStart(2,'0')}`;
+  return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
 }
 
-// Обновляем UI профиля
 function updateProfileUI() {
-  const profileWoodEl = document.getElementById('profileWood');
-  const profileWorkersEl = document.getElementById('profileWorkers');
-  const profilePlayedTimeEl = document.getElementById('profilePlayedTime');
-  const avatarImg = document.getElementById('avatarImg');
-  const bannerContainer = document.getElementById('bannerContainer');
-
   const profile = loadProfile();
+  document.getElementById('profileWood').textContent = profile.wood.toLocaleString('uk-UA');
+  document.getElementById('profileWorkers').textContent = profile.workers.toLocaleString('uk-UA');
+  document.getElementById('profilePlayedTime').textContent = formatPlayedTime(profile.playedTime);
 
-  profileWoodEl.textContent = profile.wood.toLocaleString();
-  profileWorkersEl.textContent = profile.workers.toLocaleString();
-  profilePlayedTimeEl.textContent = formatPlayedTime(profile.playedTime);
+  const avatarImg = document.getElementById('avatarImg');
+  avatarImg.src = profile.avatar || 'https://via.placeholder.com/150?text=Лісоруб';
 
-  if (profile.avatar) {
-    avatarImg.src = profile.avatar;
-  } else {
-    avatarImg.src = 'https://via.placeholder.com/150?text=Аватар'; // Плейсхолдер, если нет аватара
-  }
-
-  if (profile.banner) {
-    bannerContainer.style.backgroundImage = `url(${profile.banner})`;
-  } else {
-    bannerContainer.style.backgroundImage = 'none';
-    bannerContainer.style.backgroundColor = '#444';
-  }
+  const bannerContainer = document.getElementById('bannerContainer');
+  bannerContainer.style.backgroundImage = profile.banner ? `url("${profile.banner}")` : '';
 }
 
-// Загрузка изображения и сохранение в localStorage
-function handleImageUpload(inputElement, storageKey, updateCallback) {
+function handleImageUpload(inputElement, storageKey) {
   const file = inputElement.files[0];
   if (!file) return;
+  if (!file.type.startsWith('image/')) {
+    alert('Оберіть файл зображення.');
+    return;
+  }
 
   const reader = new FileReader();
-  reader.onload = function(e) {
-    localStorage.setItem(storageKey, e.target.result);
-    updateCallback();
+  reader.onload = () => {
+    try {
+      if (typeof reader.result !== 'string') throw new Error('Файл не вдалося прочитати.');
+      localStorage.setItem(storageKey, reader.result);
+      updateProfileUI();
+    } catch (error) {
+      console.error('Не вдалося зберегти зображення профілю:', error);
+      alert('Не вдалося зберегти зображення. Спробуй файл меншого розміру.');
+    }
+  };
+  reader.onerror = () => {
+    console.error('Не вдалося прочитати файл зображення:', reader.error);
+    alert('Не вдалося прочитати файл зображення.');
   };
   reader.readAsDataURL(file);
 }
 
-// Удаление изображения из localStorage
-function handleImageRemove(storageKey, updateCallback) {
+function handleImageRemove(storageKey) {
   localStorage.removeItem(storageKey);
-  updateCallback();
+  updateProfileUI();
 }
 
-// Инициализация кнопок загрузки/удаления
-function initImageControls() {
+function closeNicknameModal() {
+  document.getElementById('nicknameModal').classList.add('hidden');
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  const nicknameModal = document.getElementById('nicknameModal');
+  const storedNickname = localStorage.getItem('nickname');
+  document.getElementById('profileNickname').textContent = storedNickname || 'Не задано';
+  if (!storedNickname) nicknameModal.classList.remove('hidden');
+
+  updateProfileUI();
+
   const avatarInput = document.getElementById('avatarInput');
   const bannerInput = document.getElementById('bannerInput');
-
   document.getElementById('uploadAvatarBtn').addEventListener('click', () => avatarInput.click());
-  avatarInput.addEventListener('change', () => handleImageUpload(avatarInput, 'profileAvatar', updateProfileUI));
-  document.getElementById('removeAvatarBtn').addEventListener('click', () => handleImageRemove('profileAvatar', updateProfileUI));
-
+  document.getElementById('removeAvatarBtn').addEventListener('click', () => handleImageRemove('profileAvatar'));
   document.getElementById('uploadBannerBtn').addEventListener('click', () => bannerInput.click());
-  bannerInput.addEventListener('change', () => handleImageUpload(bannerInput, 'profileBanner', updateProfileUI));
-  document.getElementById('removeBannerBtn').addEventListener('click', () => handleImageRemove('profileBanner', updateProfileUI));
-}
+  document.getElementById('removeBannerBtn').addEventListener('click', () => handleImageRemove('profileBanner'));
+  avatarInput.addEventListener('change', () => handleImageUpload(avatarInput, 'profileAvatar'));
+  bannerInput.addEventListener('change', () => handleImageUpload(bannerInput, 'profileBanner'));
 
-// Первый вызов при загрузке страницы
-window.addEventListener('DOMContentLoaded', () => {
-  updateProfileUI();
-  initImageControls();
-});
+  document.getElementById('saveNicknameBtn').addEventListener('click', () => {
+    const input = document.getElementById('nicknameInput');
+    const nickname = input.value.trim();
+    if (!nickname || nickname.length > 24) {
+      alert('Введи псевдонім довжиною від 1 до 24 символів.');
+      input.focus();
+      return;
+    }
 
-// Получаем элементы
-const nicknameModal = document.getElementById('nicknameModal');
-const saveNicknameBtn = document.getElementById('saveNicknameBtn');
-const nicknameInput = document.getElementById('nicknameInput');
-const profileNickname = document.getElementById('profileNickname');
-
-// Открываем модальное окно при загрузке страницы
-window.onload = function() {
-  // Проверяем, есть ли сохранённый ник
-  const storedNickname = localStorage.getItem('nickname');
-  if (storedNickname) {
-    profileNickname.textContent = storedNickname;
-  } else {
-    nicknameModal.style.display = 'flex'; // Показываем модальное окно, если ника нет
-  }
-}
-
-// Обработка нажатия на кнопку "Сохранить"
-saveNicknameBtn.addEventListener('click', function() {
-  const nickname = nicknameInput.value.trim();
-
-  if (nickname) {
-    // Сохраняем ник в локальном хранилище
     localStorage.setItem('nickname', nickname);
-
-    // Отображаем ник в профиле
-    profileNickname.textContent = nickname;
-
-    // Закрываем модальное окно
-    nicknameModal.style.display = 'none';
-  } else {
-    alert("Пожалуйста, введите ник!");
-  }
+    document.getElementById('profileNickname').textContent = nickname;
+    closeNicknameModal();
+  });
 });
 
 window.addEventListener('storage', event => {
-  if (['wood', 'workers', 'playedTime', 'nickname'].includes(event.key)) {
+  if (['wood', 'workers', 'playedTime', 'nickname', 'profileAvatar', 'profileBanner'].includes(event.key)) {
     updateProfileUI();
-    const storedNickname = localStorage.getItem('nickname');
-    profileNickname.textContent = storedNickname || 'Не установлен';
+    document.getElementById('profileNickname').textContent = localStorage.getItem('nickname') || 'Не задано';
   }
 });
-
-document.addEventListener("DOMContentLoaded", () => {
-  const loadingScreen = document.getElementById("loading-screen");
-  const progressBar = document.getElementById("progress-bar");
-
-  if (!loadingScreen || !progressBar) return;
-
-  loadingScreen.style.display = "flex";
-
-  let progress = 0;
-  const interval = setInterval(() => {
-    progress += 10;
-    progressBar.style.width = `${progress}%`;
-
-    if (progress >= 100) {
-      clearInterval(interval);
-      setTimeout(() => {
-        loadingScreen.style.display = "none";
-      }, 500);
-    }
-  }, 500);
-});
-
-
-

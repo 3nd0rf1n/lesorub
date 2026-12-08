@@ -2,72 +2,105 @@
 <html lang="uk">
 <head>
   <meta charset="UTF-8" />
-  <title>Лісоруб Ідл Ігра</title>
-  <link rel="stylesheet" href="style.css" />
-  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet" />
-
-
-  <!-- Firebase v8 -->
-<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
-<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
-<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
-
-
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#1b382d" />
+  <title>Лісоруб — твій ліс</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="ui.css" />
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
 </head>
+<body class="game-screen screen">
+  <header class="game-header">
+    <a class="brand" href="loader.html">
+      <span class="brand-mark" aria-hidden="true">🌲</span>
+      <span>Лісоруб <span class="muted">2.0</span></span>
+    </a>
+    <div class="header-player">
+      <a class="text-link" href="updates.html">Що нового?</a>
+      <a href="profile.html" id="profileBtn" class="action-btn">
+        <img src="icons/profile-icon.png" alt="" width="21" height="21" />
+        Профіль
+      </a>
+    </div>
+  </header>
 
-<body>
-  <div id="particles-js"></div>
-
-  <div id="achievementPopup" class="achievement-popup hidden">
+  <div id="achievementPopup" class="achievement-popup hidden" role="status" aria-live="polite">
     <p id="achievementMessage">🏆 Досягнення!</p>
   </div>
 
-  <div id="achievementsModal" class="modal hidden">
+  <div id="achievementsModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="achievementsTitle">
     <div class="modal-content">
-      <h2>Досягнення</h2>
+      <h2 id="achievementsTitle">Мої досягнення</h2>
       <ul id="achievementsList"></ul>
-      <button id="closeAchievements">Закрити</button>
+      <button id="closeAchievements" type="button">Закрити</button>
     </div>
   </div>
 
-  <div class="game-layout">
-    <div class="left-panel">
-      <h1>🌲 Лісоруб</h1>
-      <div id="resources" class="card">
-        <p>🌲 Дерево: <span id="wood">0</span></p>
-        <p>👷 Робітники: <span id="workers">0</span></p>
-        <p>📈 Дерево в сек: <span id="woodPerSecond">0</span></p>
-        <div id="prestigeDisplay">⭐ Престижі: 0</div>
+  <main class="game-layout">
+    <aside class="left-panel surface" aria-label="Ресурси та показники">
+      <p class="eyebrow">Твій ліс</p>
+      <h1>Лісоруб</h1>
+      <dl id="resources" class="resource-list">
+        <div class="resource-item">
+          <dt>🪵 Деревина</dt>
+          <dd id="wood">0</dd>
+        </div>
+        <div class="resource-item">
+          <dt>🧑‍🌾 Працівники</dt>
+          <dd id="workers">0</dd>
+        </div>
+        <div class="resource-item">
+          <dt>⚡ За секунду</dt>
+          <dd id="woodPerSecond">0</dd>
+        </div>
+        <div class="resource-item">
+          <dt>⭐ Престиж</dt>
+          <dd id="prestigeDisplay">0</dd>
+        </div>
+      </dl>
+    </aside>
+
+    <section class="center-panel" aria-labelledby="forestTitle">
+      <div class="game-intro">
+        <p class="eyebrow">Крок за кроком</p>
+        <h2 id="forestTitle">Твій ліс чекає на роботу</h2>
+        <p class="muted">Натискай на дерево, збирай деревину та розвивай лісову команду.</p>
       </div>
-    </div>
-
-    <div class="center-panel">
-      <button id="chopBtn" style="background: none; border: none; padding: 0; cursor: pointer;">
-        <img src="icons/tree_button.png" alt="Рубить дерево" style="width: 130px; height:130px;" />
+      <button id="chopBtn" type="button" aria-label="Зрубати дерево">
+        <img src="icons/tree_button.png" alt="Дерево для рубання" width="220" height="220" />
       </button>
-    </div>
+      <p class="center-hint">Кілька влучних ударів — і деревина твоя.</p>
+    </section>
 
-    <div class="right-panel">
-      <div id="upgrades" class="card">
-        <button id="buyWorker">Найняти Робітника (<span id="workerPrice">10</span> дерева)</button>
-        <button id="resetGame">♻️ Престиж (10000 дерева)</button>
-        <button id="settingsBtn">Настройки</button>
+    <aside class="right-panel surface" aria-label="Керування лісом">
+      <p class="eyebrow">Розвиток</p>
+      <h2>Лісова команда</h2>
+      <p class="panel-description">Працівники збирають деревину щосекунди.</p>
+      <div id="upgrades">
+        <button id="buyWorker" type="button">Найняти працівника — <span id="workerPrice">10</span> деревини</button>
+        <button id="resetGame" class="secondary-button" type="button">♻️ Престиж — 10&nbsp;000 деревини</button>
+        <button id="settingsBtn" class="secondary-button" type="button">Налаштування</button>
         <a href="achievements.html" class="action-btn">🏆 Досягнення</a>
-        <button id="toggle-music" type="button" aria-label="Включить или выключить музыку">🔊</button>
+        <button id="toggle-music" class="secondary-button" type="button" aria-label="Увімкнути або вимкнути музику">🔊</button>
         <audio id="bg-music" loop>
           <source src="background-music.mp3" type="audio/mpeg" />
-          Ваш браузер не підтримує аудіо.
+          Ваш браузер не підтримує відтворення аудіо.
         </audio>
       </div>
-    </div>
-  </div>
+    </aside>
+  </main>
 
-  <div id="notification"></div>
+  <nav class="primary-nav" aria-label="Розділи гри">
+    <a href="menu.html" aria-current="page">🌲 Ліс</a>
+    <a href="magazine.html">🛒 Крамниця</a>
+    <a href="achievements.html">🏆 Нагороди</a>
+    <a href="profile.html">👤 Профіль</a>
+    <a href="settings.html">⚙️ Параметри</a>
+  </nav>
 
-  <a href="profile.html" id="profileBtn" class="profile-btn">
-    <img src="icons/profile-icon.png" alt="Вход в профиль" />
-  </a>
-
+  <div id="notification" role="status" aria-live="polite" hidden></div>
   <script src="script.js"></script>
 </body>
 </html>

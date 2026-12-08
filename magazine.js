@@ -1,8 +1,7 @@
-// Загрузка данных профиля (дерево, ник)
 function loadProfile() {
     const savedWood = Number(localStorage.getItem('wood'));
     const wood = Number.isFinite(savedWood) && savedWood >= 0 ? savedWood : 0;
-    const nickname = localStorage.getItem('nickname') || 'Не установлен';
+    const nickname = localStorage.getItem('nickname') || 'Не задано';
     return { wood, nickname };
 }
 
@@ -49,33 +48,32 @@ if (typeof firebase !== 'undefined') {
                 updateProfileUI();
             })
             .catch(error => {
-                console.error('Не удалось загрузить облачный профиль магазина:', error);
-                showToast('Не удалось проверить баланс в облаке. Покупки временно недоступны.', 'error');
+                console.error('Не вдалося завантажити хмарний профіль крамниці:', error);
+                showToast('Не вдалося перевірити баланс у хмарі. Покупки тимчасово недоступні.', 'error');
             });
     });
 } else {
-    console.error('Firebase SDK не загружен — покупки недоступны.');
+    console.error('Firebase SDK не завантажено — покупки недоступні.');
 }
 
 let pendingNicknamePrice = null;
+let purchaseInProgress = false;
 
-// Обновляем UI с балансом дерева и ником
 function updateProfileUI() {
     const profileWoodEl = document.getElementById('profileWood');
     const profile = loadProfile();
-    profileWoodEl.textContent = profile.wood.toLocaleString();
+    profileWoodEl.textContent = profile.wood.toLocaleString('uk-UA');
 }
 
-// Обработка покупки товара
 function handleItemPurchase(price, item) {
     const profile = loadProfile();
     if (!currentUser || !profileReady || !database) {
-        showToast('Войдите в аккаунт и дождитесь загрузки профиля.', 'error');
+        showToast('Увійди в акаунт і дочекайся завантаження профілю.', 'error');
         return;
     }
 
     if (!Number.isSafeInteger(price) || price <= 0) {
-        showToast('Не удалось проверить цену товара.', 'error');
+        showToast('Не вдалося перевірити ціну товару.', 'error');
         return;
     }
 
@@ -86,26 +84,26 @@ function handleItemPurchase(price, item) {
             return;
         }
 
-        showToast('Этот товар сейчас недоступен.', 'error');
+        showToast('Цей товар зараз недоступний.', 'error');
     } else {
-        showToast('Недостаточно дерева для покупки!', 'error');
+        document.getElementById('errorModal').classList.remove('hidden');
     }
 }
 
-
-// Открыть модальное окно для изменения ника
 function openChangeNicknameModal() {
     const modal = document.getElementById('changeNicknameModal');
-    modal.style.display = 'flex';
+    modal.classList.remove('hidden');
+    document.getElementById('newNicknameInput').focus();
 }
 
-// Сохранить новый ник
 async function saveNewNickname() {
     const input = document.getElementById('newNicknameInput');
     const newNickname = input.value.trim();
 
+    if (purchaseInProgress) return;
+
     if (!newNickname || newNickname.length > 24) {
-        showToast('Введите ник длиной от 1 до 24 символов.', 'info');
+        showToast('Введи псевдонім довжиною від 1 до 24 символів.', 'info');
         input.focus();
         return;
     }
@@ -113,9 +111,13 @@ async function saveNewNickname() {
     if (pendingNicknamePrice === null || !currentUser || !database) {
         pendingNicknamePrice = null;
         closeChangeNicknameModal();
-        showToast('Профиль не готов. Покупка не выполнена.', 'error');
+        showToast('Профіль ще не готовий. Покупку не виконано.', 'error');
         return;
     }
+
+    purchaseInProgress = true;
+    const saveButton = document.getElementById('saveNewNicknameBtn');
+    saveButton.disabled = true;
 
     try {
         const price = pendingNicknamePrice;
@@ -129,7 +131,6 @@ async function saveNewNickname() {
             return Object.assign({}, data, {
                 wood: balance - price,
                 nickname: newNickname,
-                lastVisit: updatedAt,
                 updatedAt
             });
         });
@@ -152,11 +153,12 @@ async function saveNewNickname() {
             }
             updateProfileUI();
             if (!cloudData) {
-                showToast('Облачный профиль не найден. Запустите игру и повторите попытку.', 'error');
+                showToast('Хмарний профіль не знайдено. Запусти гру й повтори спробу.', 'error');
             } else if (Number.isFinite(cloudWood) && cloudWood < price) {
-                showToast('Недостаточно дерева для покупки.', 'error');
+                closeChangeNicknameModal();
+                document.getElementById('errorModal').classList.remove('hidden');
             } else {
-                showToast('Не удалось выполнить покупку. Повторите попытку.', 'error');
+                showToast('Не вдалося завершити покупку. Спробуй ще раз.', 'error');
             }
             return;
         }
@@ -167,24 +169,25 @@ async function saveNewNickname() {
         localStorage.setItem('saveOwnerUid', purchaseUser.uid);
         pendingNicknamePrice = null;
         updateProfileUI();
-        showToast('Ник успешно изменён!', 'success');
+        document.getElementById('successModal').classList.remove('hidden');
         closeChangeNicknameModal();
         input.value = '';
     } catch (error) {
-        console.error('Не удалось завершить покупку смены ника:', error);
-        showToast('Покупка не завершена. Баланс не изменён.', 'error');
+        console.error('Не вдалося завершити покупку зміни псевдоніма:', error);
+        showToast('Покупку не завершено. Баланс не змінено.', 'error');
+    } finally {
+        purchaseInProgress = false;
+        saveButton.disabled = false;
     }
 }
 
-// Закрыть модальное окно
 function closeChangeNicknameModal() {
     const modal = document.getElementById('changeNicknameModal');
-    modal.style.display = 'none';
+    modal.classList.add('hidden');
     pendingNicknamePrice = null;
 }
 
 
-// Инициализация кнопок
 function initShop() {
     const buyButtons = document.querySelectorAll('.buy-btn');
 
@@ -200,37 +203,34 @@ function initShop() {
 
     document.getElementById('saveNewNicknameBtn').addEventListener('click', saveNewNickname);
     document.getElementById('cancelChangeNicknameBtn').addEventListener('click', closeChangeNicknameModal);
+    document.getElementById('closeSuccessModalBtn').addEventListener('click', () => {
+        document.getElementById('successModal').classList.add('hidden');
+    });
+    document.getElementById('closeErrorModalBtn').addEventListener('click', () => {
+        document.getElementById('errorModal').classList.add('hidden');
+    });
 }
 
 
-// Первый вызов при загрузке страницы
 window.addEventListener('DOMContentLoaded', () => {
     updateProfileUI();
     initShop();
 });
 
-// Генерация падающих монеток с задержкой
 function createFallingCoins() {
-    const coinCount = 15; // Количество монеток
+    const coinCount = 15;
     const coinContainer = document.getElementById('fallingCoins');
 
     for (let i = 0; i < coinCount; i++) {
         const coin = document.createElement('div');
         coin.classList.add('coin');
 
-        // Случайная задержка и продолжительность падения
-        const animationDuration = Math.random() * 5 + 12; // Увеличена продолжительность падения (от 12 до 17 секунд)
-        const animationDelay = Math.random() * 6; // Случайная задержка (от 0 до 6 секунд)
-
-        // Применяем случайные задержки и продолжительность
-        coin.style.animationDuration = `${animationDuration}s`; 
-        coin.style.animationDelay = `${animationDelay + 1}s`; // Увеличили задержку на 1 секунду
-
-        // Случайное расположение монеты по горизонтали (слева или справа)
-        const randomLeft = Math.random() * 100; // случайная позиция от 0 до 100% ширины экрана
-        coin.style.left = `${randomLeft}%`; // Применяем случайное положение
-
-        coin.style.opacity = Math.random() * 0.5 + 0.5; // Случайная прозрачность (от 0.5 до 1)
+        const animationDuration = Math.random() * 5 + 12;
+        const animationDelay = Math.random() * 6;
+        coin.style.animationDuration = `${animationDuration}s`;
+        coin.style.animationDelay = `${animationDelay + 1}s`;
+        coin.style.left = `${Math.random() * 100}%`;
+        coin.style.opacity = Math.random() * 0.5 + 0.5;
 
         coinContainer.appendChild(coin);
     }
@@ -256,5 +256,4 @@ function showToast(message, type = 'default') {
     }, 3000);
 }
 
-// Запуск создания монет при загрузке страницы
 createFallingCoins();
