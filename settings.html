@@ -19,10 +19,24 @@
     <section class="faq-container">
       <p class="eyebrow">Підлаштуй гру для себе</p>
       <h1>Налаштування</h1>
+      <p class="muted">Параметри зберігаються на цьому пристрої та доступні ще до входу в акаунт.</p>
       <div class="settings-list">
         <div class="setting-item">
-          <label for="volumeRange">Гучність музики: <span id="volumeValue">50%</span></label>
-          <input type="range" id="volumeRange" min="0" max="100" step="1" value="50" />
+          <label class="setting-row" for="musicEnabled">
+            <input id="musicEnabled" type="checkbox" />
+            Увімкнути фонову музику
+          </label>
+          <label for="musicVolume">Гучність музики: <span id="musicVolumeValue">50%</span></label>
+          <input type="range" id="musicVolume" min="0" max="100" step="1" value="50" />
+        </div>
+        <div class="setting-item">
+          <label class="setting-row" for="soundEffectsEnabled">
+            <input id="soundEffectsEnabled" type="checkbox" />
+            Увімкнути звукові ефекти
+          </label>
+          <label for="soundEffectsVolume">Гучність ефектів: <span id="soundEffectsVolumeValue">40%</span></label>
+          <input type="range" id="soundEffectsVolume" min="0" max="100" step="1" value="40" />
+          <button id="testSoundBtn" class="secondary-button" type="button">Перевірити звук</button>
         </div>
         <div class="setting-item">
           <label for="graphicsSelect">Якість графіки</label>
@@ -32,8 +46,43 @@
             <option value="high">Висока</option>
           </select>
         </div>
+        <div class="setting-item">
+          <label class="setting-row" for="reducedMotion">
+            <input id="reducedMotion" type="checkbox" />
+            Зменшити анімацію
+          </label>
+          <p class="setting-hint">Вимикає рухомі елементи та переходи незалежно від якості графіки.</p>
+        </div>
+        <div class="setting-item">
+          <label class="setting-row" for="visualEffects">
+            <input id="visualEffects" type="checkbox" />
+            Показувати візуальні ефекти
+          </label>
+        </div>
+        <div class="setting-item">
+          <label class="setting-row" for="notificationsEnabled">
+            <input id="notificationsEnabled" type="checkbox" />
+            Показувати ігрові сповіщення
+          </label>
+          <p class="setting-hint">Важливі повідомлення про помилки залишаються видимими.</p>
+        </div>
+        <div class="setting-item">
+          <label for="numberFormat">Формат великих чисел</label>
+          <select id="numberFormat">
+            <option value="standard">Повний</option>
+            <option value="compact">Скорочений</option>
+          </select>
+          <p class="number-preview">Приклад: <strong id="numberPreview"></strong></p>
+        </div>
+        <div class="setting-item">
+          <label class="setting-row" for="confirmPurchases">
+            <input id="confirmPurchases" type="checkbox" />
+            Підтверджувати покупки та престиж
+          </label>
+        </div>
       </div>
       <audio id="bg-music" src="background-music.mp3" loop preload="none"></audio>
+      <p id="settingsStatus" class="settings-status" role="status" aria-live="polite"></p>
       <div class="faq-buttons">
         <button id="backBtn" class="secondary-button" type="button">← Назад</button>
         <button id="applyBtn" type="button">Зберегти й повернутися до гри</button>
@@ -41,29 +90,107 @@
     </section>
   </main>
 
+  <script src="settings.js"></script>
   <script>
-    const volumeRange = document.getElementById('volumeRange');
-    const volumeValue = document.getElementById('volumeValue');
+    const settings = window.lesorubSettings;
+    const musicToggle = document.getElementById('musicEnabled');
+    const musicVolume = document.getElementById('musicVolume');
+    const musicVolumeValue = document.getElementById('musicVolumeValue');
+    const soundEffectsToggle = document.getElementById('soundEffectsEnabled');
+    const soundEffectsVolume = document.getElementById('soundEffectsVolume');
+    const soundEffectsVolumeValue = document.getElementById('soundEffectsVolumeValue');
     const graphicsSelect = document.getElementById('graphicsSelect');
     const audio = document.getElementById('bg-music');
+    const status = document.getElementById('settingsStatus');
+    const preferenceControls = {
+      reducedMotion: document.getElementById('reducedMotion'),
+      visualEffects: document.getElementById('visualEffects'),
+      notificationsEnabled: document.getElementById('notificationsEnabled'),
+      confirmPurchases: document.getElementById('confirmPurchases')
+    };
 
     function loadSettings() {
-      const savedVolume = localStorage.getItem('musicVolume');
-      const savedGraphics = localStorage.getItem('graphicsQuality');
-      volumeRange.value = savedVolume !== null ? savedVolume : '50';
-      volumeValue.textContent = `${volumeRange.value}%`;
-      graphicsSelect.value = ['low', 'medium', 'high'].includes(savedGraphics) ? savedGraphics : 'medium';
-      audio.volume = Number(volumeRange.value) / 100;
+      musicToggle.checked = settings.get('musicEnabled');
+      musicVolume.value = settings.get('musicVolume');
+      musicVolumeValue.textContent = `${musicVolume.value}%`;
+      soundEffectsToggle.checked = settings.get('soundEffectsEnabled');
+      soundEffectsVolume.value = settings.get('soundEffectsVolume');
+      soundEffectsVolumeValue.textContent = `${soundEffectsVolume.value}%`;
+      graphicsSelect.value = settings.get('graphicsQuality');
+      Object.keys(preferenceControls).forEach(key => {
+        preferenceControls[key].checked = settings.get(key);
+      });
+      document.getElementById('numberFormat').value = settings.get('numberFormat');
+      updateNumberPreview();
+      audio.volume = Number(musicVolume.value) / 100;
     }
 
-    function saveSettings() {
-      localStorage.setItem('musicVolume', volumeRange.value);
-      localStorage.setItem('graphicsQuality', graphicsSelect.value);
+    function showSaved() {
+      status.textContent = 'Налаштування збережено на цьому пристрої.';
     }
 
-    volumeRange.addEventListener('input', () => {
-      volumeValue.textContent = `${volumeRange.value}%`;
-      audio.volume = Number(volumeRange.value) / 100;
+    function syncMusicPreview() {
+      audio.volume = Number(musicVolume.value) / 100;
+      if (!musicToggle.checked) {
+        audio.pause();
+        return;
+      }
+      audio.play().catch(error => {
+        console.error('Не вдалося відтворити музику в налаштуваннях:', error);
+        status.textContent = 'Браузер не зміг відтворити музику. Інші параметри збережено.';
+      });
+    }
+
+    function updateNumberPreview() {
+      document.getElementById('numberPreview').textContent = settings.formatNumber(1234567);
+    }
+
+    musicToggle.addEventListener('change', () => {
+      settings.set('musicEnabled', musicToggle.checked);
+      syncMusicPreview();
+      showSaved();
+    });
+    musicVolume.addEventListener('input', () => {
+      settings.set('musicVolume', musicVolume.value);
+      musicVolumeValue.textContent = `${musicVolume.value}%`;
+      if (musicToggle.checked) syncMusicPreview();
+      showSaved();
+    });
+    soundEffectsToggle.addEventListener('change', () => {
+      settings.set('soundEffectsEnabled', soundEffectsToggle.checked);
+      if (soundEffectsToggle.checked) settings.playSoundEffect('purchase');
+      showSaved();
+    });
+    soundEffectsVolume.addEventListener('input', () => {
+      settings.set('soundEffectsVolume', soundEffectsVolume.value);
+      soundEffectsVolumeValue.textContent = `${soundEffectsVolume.value}%`;
+      showSaved();
+    });
+    soundEffectsVolume.addEventListener('change', () => {
+      if (soundEffectsToggle.checked) settings.playSoundEffect('purchase');
+    });
+    document.getElementById('testSoundBtn').addEventListener('click', () => {
+      if (!soundEffectsToggle.checked) {
+        status.textContent = 'Спочатку увімкни звукові ефекти.';
+        return;
+      }
+      settings.playSoundEffect('purchase');
+      status.textContent = 'Відтворено тестовий звук.';
+    });
+    graphicsSelect.addEventListener('change', () => {
+      settings.set('graphicsQuality', graphicsSelect.value);
+      showSaved();
+    });
+    Object.keys(preferenceControls).forEach(key => {
+      preferenceControls[key].addEventListener('change', () => {
+        settings.set(key, preferenceControls[key].checked);
+        showSaved();
+      });
+    });
+    document.getElementById('numberFormat').addEventListener('change', event => {
+      settings.set('numberFormat', event.currentTarget.value);
+      updateNumberPreview();
+      showSaved();
     });
 
     document.getElementById('backBtn').addEventListener('click', () => {
@@ -72,12 +199,12 @@
     });
 
     document.getElementById('applyBtn').addEventListener('click', () => {
-      saveSettings();
       window.location.href = new URLSearchParams(window.location.search).get('return') === 'loader'
         ? 'loader.html'
         : 'menu.html';
     });
 
+    window.addEventListener('pagehide', () => audio.pause());
     loadSettings();
   </script>
 </body>

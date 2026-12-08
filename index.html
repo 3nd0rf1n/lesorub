@@ -14,37 +14,99 @@
       <span class="brand-mark" aria-hidden="true">🌲</span>
       <span>Лісоруб <span class="muted">2.0</span></span>
     </a>
+    <p class="loading-kicker">Твій затишний лісовий прихисток</p>
+    <h1 class="loading-title">Прокладаємо стежку</h1>
+    <p class="loading-description">Готуємо ліс до нової подорожі.</p>
     <div class="loader-wrapper" aria-hidden="true">
       <div class="axe-icon">🪓</div>
-      <svg class="progress-circle" width="164" height="164" viewBox="0 0 164 164">
-        <circle class="progress-bg" cx="82" cy="82" r="60"></circle>
-        <circle class="progress-bar" cx="82" cy="82" r="60"></circle>
+      <svg class="progress-circle" width="190" height="190" viewBox="0 0 190 190">
+        <circle class="progress-bg" cx="95" cy="95" r="70"></circle>
+        <circle class="progress-bar" cx="95" cy="95" r="70"></circle>
       </svg>
     </div>
-    <p class="loading-text" id="loading-text" role="status" aria-live="polite">Готуємо ліс до подорожі…</p>
-    <a class="action-btn" href="loader.html">Пропустити вступ</a>
+    <div
+      class="loading-progress-track"
+      id="loadingProgress"
+      role="progressbar"
+      aria-label="Завантаження ресурсів гри"
+      aria-valuemin="0"
+      aria-valuemax="100"
+      aria-valuenow="0"
+    >
+      <div class="loading-progress-fill" id="loadingProgressFill"></div>
+    </div>
+    <p class="loading-text" id="loading-text" role="status" aria-live="polite">Перевіряємо ресурси лісу…</p>
+    <p class="loading-error" id="loadingError" role="alert" hidden></p>
+    <div class="button-row loading-actions">
+      <button id="retryLoadingBtn" class="secondary-button" type="button" hidden>Спробувати ще раз</button>
+      <a class="action-btn" href="loader.html">Перейти до меню</a>
+    </div>
   </main>
   <p class="loading-quote">«Навіть найвище дерево колись було маленьким пагінцем».</p>
-  <div class="final-screen" id="final-screen" aria-hidden="true">
-    <p class="final-text">Ліс готовий!</p>
-  </div>
+  <script src="settings.js"></script>
   <script>
-    const progressBar = document.querySelector('.progress-bar');
+    const progressTrack = document.getElementById('loadingProgress');
+    const progressFill = document.getElementById('loadingProgressFill');
+    const progressCircle = document.querySelector('.progress-bar');
     const loadingText = document.getElementById('loading-text');
-    const circumference = 2 * Math.PI * 60;
-    let progress = 0;
-    const interval = setInterval(() => {
-      progress = Math.min(progress + 4, 100);
-      progressBar.style.strokeDashoffset = circumference * (1 - progress / 100);
-      if (progress === 100) {
-        clearInterval(interval);
-        loadingText.textContent = 'Ліс готовий!';
-        document.getElementById('final-screen').classList.add('show');
-        setTimeout(() => {
-          window.location.href = 'loader.html';
-        }, 450);
+    const loadingError = document.getElementById('loadingError');
+    const retryButton = document.getElementById('retryLoadingBtn');
+    const circumference = 2 * Math.PI * 70;
+
+    function setProgress(value) {
+      progressTrack.setAttribute('aria-valuenow', String(value));
+      progressFill.style.width = `${value}%`;
+      progressCircle.style.strokeDashoffset = String(circumference * (1 - value / 100));
+    }
+
+    function loadImage(source) {
+      return new Promise((resolve, reject) => {
+        const image = new Image();
+        image.onload = resolve;
+        image.onerror = () => reject(new Error(`Не вдалося завантажити ${source}`));
+        image.src = source;
+        if (image.complete && image.naturalWidth > 0) resolve();
+      });
+    }
+
+    async function prepareGame() {
+      retryButton.hidden = true;
+      loadingError.hidden = true;
+      loadingText.textContent = 'Перевіряємо ресурси лісу…';
+      setProgress(8);
+
+      const tasks = [
+        loadImage('icons/tree_button.png'),
+        loadImage('icons/icon-192.png'),
+        document.fonts ? document.fonts.ready : Promise.resolve()
+      ];
+      let completed = 0;
+
+      try {
+        await Promise.all(tasks.map(task => task.then(() => {
+          completed += 1;
+          const progress = 8 + Math.round(completed / tasks.length * 82);
+          setProgress(progress);
+          loadingText.textContent = [
+            'Перевіряємо ресурси лісу…',
+            'Готуємо спорядження…',
+            'Упорядковуємо стежки…'
+          ][Math.min(completed, 2)];
+        })));
+        setProgress(100);
+        loadingText.textContent = 'Ліс готовий. Заходимо!';
+        window.setTimeout(() => window.location.replace('loader.html'), 220);
+      } catch (error) {
+        console.error('Не вдалося підготувати ресурси гри:', error);
+        loadingText.textContent = 'Підготовку призупинено.';
+        loadingError.textContent = 'Не вдалося завантажити частину ресурсів. Перевір з’єднання або відкрий меню.';
+        loadingError.hidden = false;
+        retryButton.hidden = false;
       }
-    }, 50);
+    }
+
+    retryButton.addEventListener('click', prepareGame);
+    prepareGame();
   </script>
 </body>
 </html>

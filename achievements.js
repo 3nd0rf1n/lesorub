@@ -35,11 +35,6 @@ function readUnlockedAchievements() {
   }
 }
 
-function applyGraphicsQuality() {
-  const quality = localStorage.getItem('graphicsQuality');
-  document.body.dataset.graphics = ['low', 'medium', 'high'].includes(quality) ? quality : 'medium';
-}
-
 function renderAchievements() {
   const list = document.getElementById('achievementsList');
   const unlocked = readUnlockedAchievements();
@@ -55,7 +50,7 @@ function renderAchievements() {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-  applyGraphicsQuality();
+  window.lesorubSettings.apply();
   renderAchievements();
   document.getElementById('closeAchievements').addEventListener('click', () => {
     window.location.href = 'menu.html';
@@ -63,6 +58,5 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 window.addEventListener('storage', event => {
-  if (event.key === 'graphicsQuality') applyGraphicsQuality();
   if (event.key === 'achievements') renderAchievements();
 });

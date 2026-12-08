@@ -80,6 +80,7 @@
       <p class="panel-description">Працівники збирають деревину щосекунди.</p>
       <div id="upgrades">
         <button id="buyWorker" type="button">Найняти працівника — <span id="workerPrice">10</span> деревини</button>
+        <p id="workerStatus" class="setting-hint" role="status" aria-live="polite"></p>
         <button id="resetGame" class="secondary-button" type="button">♻️ Престиж — 10&nbsp;000 деревини</button>
         <button id="settingsBtn" class="secondary-button" type="button">Налаштування</button>
         <a href="achievements.html" class="action-btn">🏆 Досягнення</a>
@@ -101,6 +102,8 @@
   </nav>
 
   <div id="notification" role="status" aria-live="polite" hidden></div>
+  <script src="settings.js"></script>
+  <script src="economy.js"></script>
   <script src="script.js"></script>
 </body>
 </html>

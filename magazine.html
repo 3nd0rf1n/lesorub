@@ -31,13 +31,37 @@
     </section>
 
     <section class="shop-items" aria-label="Товари крамниці">
-      <article class="shop-item" data-price="200">
+      <article class="shop-item shop-upgrade">
+        <div class="item-content">
+          <p class="eyebrow">Інструмент · постійне покращення</p>
+          <h2 class="item-title">Загартована сокира</h2>
+          <p class="item-description" id="axeDescription">Збільшує кількість деревини за кожне зрубане дерево на 25% за рівень.</p>
+          <p class="item-status">Рівень: <strong id="axeLevel">0</strong>/5</p>
+          <p class="item-price">Наступна ціна: <strong id="axePrice">100</strong> 🪵</p>
+          <p class="item-status" id="axeStatus" aria-live="polite"></p>
+        </div>
+        <button class="buy-btn" id="buyAxeBtn" data-upgrade="axe" type="button">Покращити сокиру</button>
+      </article>
+      <article class="shop-item shop-upgrade">
+        <div class="item-content">
+          <p class="eyebrow">Команда · постійне покращення</p>
+          <h2 class="item-title">Навчання працівників</h2>
+          <p class="item-description" id="workforceDescription">Збільшує виробництво кожного працівника на 20% за рівень.</p>
+          <p class="item-status">Рівень: <strong id="workforceLevel">0</strong>/5</p>
+          <p class="item-price">Наступна ціна: <strong id="workforcePrice">250</strong> 🪵</p>
+          <p class="item-status" id="workforceStatus" aria-live="polite"></p>
+        </div>
+        <button class="buy-btn" id="buyWorkforceBtn" data-upgrade="workforce" type="button">Навчити команду</button>
+      </article>
+      <article class="shop-item shop-upgrade" data-price="200">
         <div class="item-content">
           <p class="eyebrow">Персоналізація</p>
           <h2 class="item-title">Зміна псевдоніма</h2>
-          <p class="item-price">200 одиниць деревини</p>
+          <p class="item-description">Обери нове ім’я, яке відображатиметься у твоєму профілі.</p>
+          <p class="item-price">Ціна: <strong>200</strong> одиниць деревини</p>
+          <p class="item-status" id="nicknameStatus" aria-live="polite"></p>
         </div>
-        <button class="buy-btn" id="changeNicknameBtn" type="button">Обрати</button>
+        <button class="buy-btn" id="changeNicknameBtn" type="button">Змінити псевдонім</button>
       </article>
     </section>
 
@@ -81,6 +105,8 @@
 
   <div id="fallingCoins" aria-hidden="true"></div>
   <div id="toastContainer" class="toast-container" role="status" aria-live="polite"></div>
+  <script src="settings.js"></script>
+  <script src="economy.js"></script>
   <script src="magazine.js"></script>
 </body>
 </html>

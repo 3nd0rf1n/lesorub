@@ -10,6 +10,7 @@ const firebaseConfig = {
 
 firebase.initializeApp(firebaseConfig);
 const database = firebase.database();
+const economy = window.lesorubEconomy;
 
 let currentUserId = null;
 let authGeneration = 0;
@@ -18,17 +19,20 @@ let lastCloudUpdatedAt = 0;
 let clickCount = 0;
 let clicksRequired = getRandomClicks();
 let wood = readNumber('wood', 0);
-let workers = readNumber('workers', 0);
+let workers = Math.floor(readNumber('workers', 0));
 let prestigeBonus = readNumber('prestigeBonus', 0);
 let playedTime = readNumber('playedTime', 0);
 let unlockedAchievements = readAchievements();
 let lastVisit = readNumber('lastVisit', Date.now());
+let upgrades = readUpgrades();
 let saveQueue = Promise.resolve();
 
 const prestigeDisplay = document.getElementById('prestigeDisplay');
 const woodEl = document.getElementById('wood');
 const workersEl = document.getElementById('workers');
 const woodPerSecondEl = document.getElementById('woodPerSecond');
+const workerPriceEl = document.getElementById('workerPrice');
+const workerStatusEl = document.getElementById('workerStatus');
 const chopBtn = document.getElementById('chopBtn');
 const buyWorkerBtn = document.getElementById('buyWorker');
 const resetGameBtn = document.getElementById('resetGame');
@@ -56,9 +60,9 @@ const achievements = [
   { id: 'prestige10', name: '10 престижів', condition: () => prestigeBonus >= 10 },
   { id: 'prestige50', name: '50 престижів', condition: () => prestigeBonus >= 50 },
   { id: 'prestige100', name: '100 престижів', condition: () => prestigeBonus >= 100 },
-  { id: 'woodPerSecond10', name: '10 деревини за секунду', condition: () => workers * (1 + prestigeBonus) >= 10 },
-  { id: 'woodPerSecond100', name: '100 деревини за секунду', condition: () => workers * (1 + prestigeBonus) >= 100 },
-  { id: 'woodPerSecond500', name: '500 деревини за секунду', condition: () => workers * (1 + prestigeBonus) >= 500 },
+  { id: 'woodPerSecond10', name: '10 деревини за секунду', condition: () => getProductionRate() >= 10 },
+  { id: 'woodPerSecond100', name: '100 деревини за секунду', condition: () => getProductionRate() >= 100 },
+  { id: 'woodPerSecond500', name: '500 деревини за секунду', condition: () => getProductionRate() >= 500 },
   { id: 'clickNothing', name: 'Тиша в лісі', condition: () => wood === 0 && workers === 0 && prestigeBonus === 0 },
   { id: 'overkill', name: 'Понад мільйон деревини', condition: () => wood >= 1000000 },
   { id: 'lazy', name: 'Нехай працює команда', condition: () => workers >= 100 && wood === 0 }
@@ -88,12 +92,26 @@ function readAchievements() {
   }
 }
 
+function readUpgrades() {
+  try {
+    return economy.normalizeUpgrades(JSON.parse(localStorage.getItem('upgrades') || 'null'));
+  } catch (error) {
+    console.error('Не вдалося прочитати покращення:', error);
+    return economy.normalizeUpgrades(null);
+  }
+}
+
+function getProductionRate() {
+  return workers * (1 + prestigeBonus) * economy.getProductionMultiplier(upgrades);
+}
+
 function getRandomClicks() {
   return Math.floor(Math.random() * 5) + 3;
 }
 
 function getRandomWoodReward() {
-  return Math.floor(Math.random() * 11) + 5;
+  const baseReward = Math.floor(Math.random() * 11) + 5;
+  return Math.floor(baseReward * economy.getClickMultiplier(upgrades));
 }
 
 function getProgressData(updatedAt) {
@@ -103,6 +121,7 @@ function getProgressData(updatedAt) {
     prestigeBonus,
     playedTime,
     unlockedAchievements,
+    upgrades,
     nickname: localStorage.getItem('nickname') || '',
     lastVisit,
     updatedAt
@@ -115,6 +134,7 @@ function storeLocalProgress() {
   localStorage.setItem('prestigeBonus', String(prestigeBonus));
   localStorage.setItem('playedTime', String(playedTime));
   localStorage.setItem('achievements', JSON.stringify(unlockedAchievements));
+  localStorage.setItem('upgrades', JSON.stringify(upgrades));
   localStorage.setItem('lastVisit', String(lastVisit));
   if (currentUserId) localStorage.setItem('saveOwnerUid', currentUserId);
 }
@@ -134,7 +154,9 @@ function readProgressBackup(uid) {
 
 function applyProgress(data) {
   if (Number.isFinite(Number(data.wood)) && Number(data.wood) >= 0) wood = Number(data.wood);
-  if (Number.isFinite(Number(data.workers)) && Number(data.workers) >= 0) workers = Number(data.workers);
+  if (Number.isFinite(Number(data.workers)) && Number(data.workers) >= 0) {
+    workers = Math.floor(Number(data.workers));
+  }
   if (Number.isFinite(Number(data.prestigeBonus)) && Number(data.prestigeBonus) >= 0) {
     prestigeBonus = Number(data.prestigeBonus);
   }
@@ -144,6 +166,7 @@ function applyProgress(data) {
   if (Array.isArray(data.unlockedAchievements)) {
     unlockedAchievements = data.unlockedAchievements.filter(id => typeof id === 'string');
   }
+  upgrades = economy.normalizeUpgrades(data.upgrades);
   if (typeof data.nickname === 'string') {
     if (data.nickname) localStorage.setItem('nickname', data.nickname);
     else localStorage.removeItem('nickname');
@@ -249,10 +272,16 @@ async function loadProgress(uid, generation) {
 }
 
 function updateDisplay() {
-  woodEl.textContent = Math.floor(wood).toLocaleString('uk-UA');
-  workersEl.textContent = Math.floor(workers).toLocaleString('uk-UA');
-  woodPerSecondEl.textContent = (workers * (1 + prestigeBonus)).toLocaleString('uk-UA');
-  prestigeDisplay.textContent = prestigeBonus.toLocaleString('uk-UA');
+  woodEl.textContent = window.lesorubSettings.formatNumber(Math.floor(wood));
+  workersEl.textContent = window.lesorubSettings.formatNumber(Math.floor(workers));
+  woodPerSecondEl.textContent = window.lesorubSettings.formatNumber(getProductionRate());
+  prestigeDisplay.textContent = window.lesorubSettings.formatNumber(prestigeBonus);
+  const workerPrice = economy.getWorkerPrice(workers);
+  workerPriceEl.textContent = window.lesorubSettings.formatNumber(workerPrice);
+  buyWorkerBtn.disabled = !gameReady || wood < workerPrice;
+  workerStatusEl.textContent = wood < workerPrice
+    ? 'Назбирай деревину, щоб найняти ще одного працівника.'
+    : 'Ціна оновлюється після кожного найму.';
   storeLocalProgress();
 }
 
@@ -274,6 +303,7 @@ function checkAchievements() {
 }
 
 function vementPopup(message) {
+  if (!window.lesorubSettings.get('notificationsEnabled')) return;
   const popup = document.getElementById('achievementPopup');
   const msg = document.getElementById('achievementMessage');
   msg.textContent = message;
@@ -305,12 +335,17 @@ function showAchievements() {
 function calculateOfflineWood() {
   const now = Date.now();
   const elapsedMilliseconds = Math.max(0, now - lastVisit);
-  const secondsElapsed = Math.floor(elapsedMilliseconds / 1000);
-  const accumulatedWood = workers * (1 + prestigeBonus) * secondsElapsed;
+  const maximumOfflineSeconds = 8 * 60 * 60;
+  const secondsElapsed = Math.min(maximumOfflineSeconds, Math.floor(elapsedMilliseconds / 1000));
+  const accumulatedWood = getProductionRate() * secondsElapsed;
 
   if (Number.isFinite(accumulatedWood) && accumulatedWood > 0) {
     wood += accumulatedWood;
-    showOfflineNotification(`Поки тебе не було, зібрано ${accumulatedWood.toLocaleString('uk-UA')} деревини.`);
+    const formattedWood = window.lesorubSettings.formatNumber(Math.floor(accumulatedWood));
+    const capNotice = elapsedMilliseconds > maximumOfflineSeconds * 1000
+      ? ' Зараховано не більше ніж за 8 годин.'
+      : '';
+    showOfflineNotification(`Поки тебе не було, зібрано ${formattedWood} деревини.${capNotice}`);
   }
 
   lastVisit = now;
@@ -318,28 +353,36 @@ function calculateOfflineWood() {
 }
 
 function showNotification(message, type = 'info') {
+  if (type !== 'error' && !window.lesorubSettings.get('notificationsEnabled')) return;
   const notification = document.getElementById('notification');
   notification.textContent = message;
   notification.className = '';
   notification.classList.add(type, 'show');
+  notification.hidden = false;
 
   clearTimeout(notification.hideTimeout);
   notification.hideTimeout = setTimeout(() => {
     notification.classList.remove('show');
+    notification.hidden = true;
   }, 3000);
 }
 
 buyWorkerBtn.addEventListener('click', () => {
   if (!gameReady) return;
-  const workerPrice = 10;
+  const workerPrice = economy.getWorkerPrice(workers);
   if (wood < workerPrice) {
     showNotification('Недостатньо деревини, щоб найняти працівника.', 'error');
+    return;
+  }
+  if (window.lesorubSettings.get('confirmPurchases') &&
+      !window.confirm(`Найняти працівника за ${window.lesorubSettings.formatNumber(workerPrice)} деревини?`)) {
     return;
   }
 
   wood -= workerPrice;
   workers++;
   window.gameStats.workersHired++;
+  window.lesorubSettings.playSoundEffect('hire');
   updateDisplay();
   checkAchievements();
   saveProgress();
@@ -349,6 +392,10 @@ resetGameBtn.addEventListener('click', () => {
   if (!gameReady) return;
   if (wood < 10000) {
     vementPopup('Для престижу потрібно щонайменше 10 000 деревини.');
+    return;
+  }
+  if (window.lesorubSettings.get('confirmPurchases') &&
+      !window.confirm('Престиж обнулить деревину й кількість працівників, але збереже постійні покращення. Продовжити?')) {
     return;
   }
 
@@ -377,6 +424,7 @@ chopBtn.addEventListener('click', () => {
     clicksRequired = getRandomClicks();
     window.gameStats.treesCut++;
     window.gameStats.coinsCollected += reward;
+    window.lesorubSettings.playSoundEffect('chop');
     vementPopup(`🌲 Ти зрубав дерево й отримав ${reward} деревини!`);
     updateDisplay();
     checkAchievements();
@@ -390,25 +438,50 @@ document.getElementById('settingsBtn').addEventListener('click', () => {
   window.location.href = 'settings.html';
 });
 
-music.volume = readNumber('musicVolume', 50) / 100;
-if (localStorage.getItem('musicEnabled') === 'true') {
+function updateMusicButton() {
+  const enabled = window.lesorubSettings.get('musicEnabled') && !music.paused;
+  musicButton.textContent = enabled ? '🔊' : '🔇';
+  musicButton.setAttribute('aria-label', enabled ? 'Вимкнути музику' : 'Увімкнути музику');
+}
+
+function applyMusicSettings() {
+  music.volume = window.lesorubSettings.get('musicVolume') / 100;
+  if (!window.lesorubSettings.get('musicEnabled')) {
+    music.pause();
+    updateMusicButton();
+    return;
+  }
+
   music.play().catch(error => {
     console.error('Не вдалося автоматично запустити музику:', error);
+    updateMusicButton();
+    showNotification('Не вдалося запустити музику. Перевір файл і налаштування браузера.', 'error');
   });
 }
+
+applyMusicSettings();
 musicButton.addEventListener('click', () => {
   if (music.paused) {
     music.play().then(() => {
-      localStorage.setItem('musicEnabled', 'true');
-      musicButton.textContent = '🔊';
+      window.lesorubSettings.set('musicEnabled', true);
+      updateMusicButton();
     }).catch(error => {
       console.error('Не вдалося запустити музику:', error);
       showNotification('Не вдалося запустити музику. Натисни кнопку ще раз.', 'error');
     });
   } else {
     music.pause();
-    localStorage.setItem('musicEnabled', 'false');
-    musicButton.textContent = '🔇';
+    window.lesorubSettings.set('musicEnabled', false);
+    updateMusicButton();
+  }
+});
+
+window.addEventListener('lesorub:settingschange', event => {
+  if (event.detail.key === 'musicVolume' || event.detail.key === 'musicEnabled') applyMusicSettings();
+});
+window.addEventListener('storage', event => {
+  if (event.key === 'lesorub_setting:musicVolume' || event.key === 'lesorub_setting:musicEnabled') {
+    applyMusicSettings();
   }
 });
 
@@ -426,7 +499,7 @@ firebase.auth().onAuthStateChanged(user => {
 
 setInterval(() => {
   if (!gameReady) return;
-  const production = workers * (1 + prestigeBonus);
+  const production = getProductionRate();
   if (production > 0) {
     wood += production;
     updateDisplay();
@@ -441,5 +514,4 @@ setInterval(saveProgress, 30000);
 window.addEventListener('beforeunload', saveProgress);
 window.addEventListener('pagehide', saveProgress);
 
-const savedGraphics = localStorage.getItem('graphicsQuality');
-document.body.dataset.graphics = ['low', 'medium', 'high'].includes(savedGraphics) ? savedGraphics : 'medium';
+window.lesorubSettings.apply();

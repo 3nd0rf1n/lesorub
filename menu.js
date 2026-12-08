@@ -22,6 +22,7 @@ let announcementShownFor = null;
 let notificationTimeout = null;
 
 function showNotification(message, isError) {
+  if (!isError && !window.lesorubSettings.get('notificationsEnabled')) return;
   notification.textContent = message;
   notification.hidden = false;
   notification.classList.toggle('error', Boolean(isError));

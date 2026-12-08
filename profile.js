@@ -18,8 +18,8 @@ function formatPlayedTime(milliseconds) {
 
 function updateProfileUI() {
   const profile = loadProfile();
-  document.getElementById('profileWood').textContent = profile.wood.toLocaleString('uk-UA');
-  document.getElementById('profileWorkers').textContent = profile.workers.toLocaleString('uk-UA');
+  document.getElementById('profileWood').textContent = window.lesorubSettings.formatNumber(profile.wood);
+  document.getElementById('profileWorkers').textContent = window.lesorubSettings.formatNumber(profile.workers);
   document.getElementById('profilePlayedTime').textContent = formatPlayedTime(profile.playedTime);
 
   const avatarImg = document.getElementById('avatarImg');
